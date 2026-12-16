@@ -8,6 +8,13 @@
 
     <!-- Desktop navigation -->
     <nav class="primary-nav" aria-label="القائمة الرئيسية">
+      <!-- Online library mode: its own links -->
+      <ng-container *ngIf="isOnlineMode">
+        <a *ngFor="let link of onlineLinks" class="nav-item" [routerLink]="link.path" routerLinkActive="is-active"
+           [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">{{ link.label }}</a>
+      </ng-container>
+
+      <ng-container *ngIf="!isOnlineMode">
       <a class="nav-item" routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }"
          ariaCurrentWhenActive="page">الرئيسية</a>
       <a class="nav-item" routerLink="/books" routerLinkActive="is-active" ariaCurrentWhenActive="page">الكتب</a>
@@ -26,16 +33,29 @@
           </a>
         </div>
       </div>
+      </ng-container>
     </nav>
 
     <form *ngIf="showSearch" class="header-search" role="search" (submit)="search($event)">
-      <label for="header-q" class="visually-hidden">ابحث في الكتب</label>
+      <label for="header-q" class="visually-hidden">{{ isOnlineMode ? 'ابحث في المكتبة الإلكترونية' : 'ابحث في الكتب' }}</label>
       <i class="fas fa-magnifying-glass header-search__icon" aria-hidden="true"></i>
       <input id="header-q" name="q" type="search" class="form-control form-control-sm" placeholder="ابحث عن كتاب…"
              [(ngModel)]="query" autocomplete="off">
     </form>
 
     <div class="header-end">
+      <!-- Switch between the library management app and the online library (permission holders only) -->
+      <nav *ngIf="hasOnlineAccess" class="mode-switch" aria-label="اختيار المكتبة">
+        <a routerLink="/" [class.is-on]="!isOnlineMode" [attr.aria-current]="!isOnlineMode ? 'true' : null"
+           aria-label="إدارة المكتبة" title="إدارة المكتبة">
+          <i class="fas fa-landmark" aria-hidden="true"></i><span class="mode-switch__label">إدارة المكتبة</span>
+        </a>
+        <a routerLink="/online" [class.is-on]="isOnlineMode" [attr.aria-current]="isOnlineMode ? 'true' : null"
+           aria-label="المكتبة الإلكترونية" title="المكتبة الإلكترونية">
+          <i class="fas fa-tablet-screen-button" aria-hidden="true"></i><span class="mode-switch__label">المكتبة الإلكترونية</span>
+        </a>
+      </nav>
+
       <ng-container *ngIf="isLoggedIn; else loginLink">
         <div class="menu" data-menu="account">
           <button #accountBtn type="button" class="account-btn" [attr.aria-expanded]="openMenu === 'account'"
@@ -88,6 +108,23 @@
         </button>
       </form>
       <nav aria-label="القائمة الرئيسية">
+        <ng-container *ngIf="hasOnlineAccess">
+          <p class="mobile-nav__group">المكتبة</p>
+          <a class="mobile-nav__link" routerLink="/" [class.is-active]="!isOnlineMode">
+            <i class="fas fa-landmark" aria-hidden="true"></i>إدارة المكتبة</a>
+          <a class="mobile-nav__link" routerLink="/online" [class.is-active]="isOnlineMode">
+            <i class="fas fa-tablet-screen-button" aria-hidden="true"></i>المكتبة الإلكترونية</a>
+        </ng-container>
+
+        <ng-container *ngIf="isOnlineMode">
+          <p class="mobile-nav__group">المكتبة الإلكترونية</p>
+          <a *ngFor="let link of onlineLinks" class="mobile-nav__link" [routerLink]="link.path" routerLinkActive="is-active"
+             [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+            <i class="fas" [ngClass]="link.icon" aria-hidden="true"></i>{{ link.label }}</a>
+        </ng-container>
+
+        <ng-container *ngIf="!isOnlineMode">
+        <p *ngIf="hasOnlineAccess" class="mobile-nav__group">إدارة المكتبة</p>
         <a class="mobile-nav__link" routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }"
            ariaCurrentWhenActive="page"><i class="fas fa-house" aria-hidden="true"></i>الرئيسية</a>
         <a class="mobile-nav__link" routerLink="/books" routerLinkActive="is-active" ariaCurrentWhenActive="page">
@@ -98,6 +135,7 @@
           <p class="mobile-nav__group">الإدارة</p>
           <a *ngFor="let link of adminLinks" class="mobile-nav__link" [routerLink]="link.path" routerLinkActive="is-active"
              ariaCurrentWhenActive="page"><i class="fas" [ngClass]="link.icon" aria-hidden="true"></i>{{ link.label }}</a>
+        </ng-container>
         </ng-container>
       </nav>
     </div>

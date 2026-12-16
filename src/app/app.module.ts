@@ -33,6 +33,7 @@ import { DisplayEmblemComponent } from './components/display/display-emblem.comp
 import { DisplaySlideComponent } from './components/display/display-slide/display-slide.component';
 import { DisplayScreenComponent } from './components/display/display-screen/display-screen.component';
 import { DisplayAdminComponent } from './components/display/display-admin/display-admin.component';
+import { AdminUsersComponent } from './components/admin-users/admin-users.component';
 
 
 @NgModule({
@@ -58,6 +59,7 @@ import { DisplayAdminComponent } from './components/display/display-admin/displa
         DisplaySlideComponent,
         DisplayScreenComponent,
         DisplayAdminComponent,
+        AdminUsersComponent,
         NotFoundComponent
     ],
     bootstrap: [AppComponent], imports: [BrowserModule,

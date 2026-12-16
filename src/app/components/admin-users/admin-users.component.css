@@ -1,0 +1,7 @@
+.toolbar { margin-bottom: 16px; }
+.table-wrap { overflow-x: auto; margin-bottom: 16px; }
+.users-table th { font-size: var(--fs-sm); color: var(--ink-600); font-weight: 600; white-space: nowrap; }
+.users-table td { vertical-align: middle; }
+.always { color: var(--success-700); font-weight: 500; }
+.form-switch .form-check-input { cursor: pointer; }
+.form-switch .form-check-input:checked { background-color: var(--brand-600); border-color: var(--brand-600); }

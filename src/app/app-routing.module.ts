@@ -16,8 +16,9 @@ import { PublisherDashboardComponent } from './components/publisher-dashboard/pu
 import { BulkUpdateComponent } from './components/bulk-update/bulk-update.component';
 import { DisplayScreenComponent } from './components/display/display-screen/display-screen.component';
 import { DisplayAdminComponent } from './components/display/display-admin/display-admin.component';
+import { AdminUsersComponent } from './components/admin-users/admin-users.component';
 import { NotFoundComponent } from './pages/not-found/not-found.component';
-import { authGuard, adminGuard } from './guards/auth.guard';
+import { authGuard, adminGuard, onlineGuard } from './guards/auth.guard';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 
 
@@ -26,6 +27,11 @@ const routes: Routes = [
   { path: '', component: HomeComponent, title: 'الرئيسية' },
   { path: 'books', component: BookListComponent, title: 'الكتب' },
   { path: 'books/:id', component: BookDetailComponent, title: 'تفاصيل الكتاب' },
+  // A public book's PDF in the in-browser reader (lazy: pdf.js loads only here). The API decides access.
+  {
+    path: 'books/:id/read', title: 'قراءة الكتاب',
+    loadChildren: () => import('./reader/reader.module').then(m => m.ReaderModule)
+  },
   { path: 'categories', component: CategoriesComponent, title: 'أقسام المكتبة' },
   { path: 'login', component: LoginComponent, title: 'تسجيل الدخول' },
   { path: 'register', component: RegisterComponent, title: 'إنشاء حساب' },
@@ -41,6 +47,10 @@ const routes: Routes = [
   { path: 'edit-book/:id', component: AddBookComponent, canActivate: [adminGuard], canDeactivate: [unsavedChangesGuard], title: 'تعديل كتاب' },
   { path: 'admin/borrows', component: AdminBorrowsComponent, canActivate: [adminGuard], title: 'إدارة الاستعارات' },
   { path: 'admin/display', component: DisplayAdminComponent, canActivate: [adminGuard], title: 'إدارة شاشة العرض' },
+  { path: 'admin/users', component: AdminUsersComponent, canActivate: [adminGuard], title: 'المستخدمون' },
+
+  // Online library mode (admins and users with the 'online_library' permission), lazy-loaded.
+  { path: 'online', canActivate: [onlineGuard], loadChildren: () => import('./online/online.module').then(m => m.OnlineModule) },
 
   // Logged-in users
   { path: 'profile', component: UserProfileComponent, canActivate: [authGuard], title: 'الملف الشخصي' },

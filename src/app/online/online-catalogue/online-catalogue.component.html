@@ -1,0 +1,83 @@
+<div class="app-container page">
+  <app-page-header title="المكتبة الإلكترونية"
+                   subtitle="الكتب المتاحة للقراءة في المتصفح. ابحث بالعنوان أو المؤلف، أو صفِّ حسب القسم والموضوع.">
+    <a actions *ngIf="isAdmin" class="btn btn-primary" routerLink="/online/books/new">
+      <i class="fas fa-plus" aria-hidden="true"></i> إضافة كتاب إلكتروني
+    </a>
+  </app-page-header>
+
+  <section class="filters surface surface-pad" aria-label="البحث والتصفية">
+    <form class="filters__search" role="search" (submit)="search($event)">
+      <label for="online-q" class="visually-hidden">ابحث في المكتبة الإلكترونية</label>
+      <input id="online-q" name="q" type="search" class="form-control" placeholder="ابحث عن عنوان، مؤلف، ناشر…"
+             [(ngModel)]="searchText" autocomplete="off">
+      <button type="submit" class="btn btn-primary"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> بحث</button>
+    </form>
+
+    <div class="filters__grid">
+      <app-entity-picker name="category" [ngModel]="categoryValue" (ngModelChange)="setCategory($event)"
+                         [options]="categories" labelKey="title" label="القسم" placeholder="كل الأقسام"
+                         inputId="online-category"></app-entity-picker>
+      <app-entity-picker name="subject" [ngModel]="subjectValue" (ngModelChange)="setSubject($event)"
+                         [options]="subjects" labelKey="title" label="الموضوع" placeholder="كل المواضيع"
+                         [preferredIds]="subjectIdsForCategory" inputId="online-subject"></app-entity-picker>
+      <app-entity-picker name="author" [ngModel]="authorValue" (ngModelChange)="setAuthor($event)"
+                         [options]="authors" labelKey="name" label="المؤلف" placeholder="كل المؤلفين"
+                         [hint]="loadingAuthors ? 'جارٍ تحميل المؤلفين…' : undefined"
+                         inputId="online-author"></app-entity-picker>
+    </div>
+
+    <div class="filters__row">
+      <div class="seg" role="group" aria-label="الإتاحة">
+        <button type="button" [class.is-on]="!query.vis" [attr.aria-pressed]="!query.vis" (click)="setVisibility('')">الكل</button>
+        <button type="button" [class.is-on]="query.vis === 'public'" [attr.aria-pressed]="query.vis === 'public'"
+                (click)="setVisibility('public')"><i class="fas fa-globe" aria-hidden="true"></i> عام</button>
+        <button type="button" [class.is-on]="query.vis === 'online_only'" [attr.aria-pressed]="query.vis === 'online_only'"
+                (click)="setVisibility('online_only')"><i class="fas fa-lock" aria-hidden="true"></i> للمكتبة الإلكترونية فقط</button>
+      </div>
+      <div class="seg" role="group" aria-label="الترتيب">
+        <button type="button" [class.is-on]="!query.sort" [attr.aria-pressed]="!query.sort" (click)="setSort('')">الافتراضي</button>
+        <button type="button" [class.is-on]="query.sort === 'recent'" [attr.aria-pressed]="query.sort === 'recent'"
+                (click)="setSort('recent')">الأحدث إضافة</button>
+      </div>
+      <button *ngIf="hasFilters" type="button" class="btn btn-sm btn-link" (click)="clearFilters()">
+        <i class="fas fa-xmark" aria-hidden="true"></i> مسح التصفية
+      </button>
+    </div>
+  </section>
+
+  <div *ngIf="state.kind === 'loading'" class="surface surface-pad">
+    <app-skeleton variant="cards" [count]="8" label="جارٍ تحميل الكتب…"></app-skeleton>
+  </div>
+
+  <div *ngIf="state.kind === 'error'" class="surface">
+    <app-empty-state kind="error" title="تعذّر تحميل المكتبة الإلكترونية" (retry)="retry()"></app-empty-state>
+  </div>
+
+  <ng-container *ngIf="state.kind === 'ok'">
+    <p class="result-count" aria-live="polite">{{ state.total | num }} كتاباً</p>
+
+    <div *ngIf="!state.books.length" class="surface">
+      <app-empty-state [kind]="hasFilters ? 'no-results' : 'empty'" icon="fa-tablet-screen-button"
+                       [title]="hasFilters ? 'لا كتب تطابق البحث' : 'لا كتب في المكتبة الإلكترونية بعد'"
+                       [message]="hasFilters ? 'جرّب كلمات أخرى أو امسح التصفية.' : (isAdmin ? 'أضف أول كتاب مع ملف PDF.' : '')">
+        <button *ngIf="hasFilters" type="button" class="btn btn-secondary" (click)="clearFilters()">مسح التصفية</button>
+        <a *ngIf="!hasFilters && isAdmin" class="btn btn-primary" routerLink="/online/books/new">إضافة كتاب إلكتروني</a>
+      </app-empty-state>
+    </div>
+
+    <ul *ngIf="state.books.length" class="shelf">
+      <li *ngFor="let book of state.books; trackBy: trackById" class="shelf__item">
+        <a class="shelf__link" [routerLink]="['/online/books', book._id]">
+          <app-book-cover [book]="book"></app-book-cover>
+          <span class="shelf__title">{{ book.title }}</span>
+        </a>
+        <span *ngIf="authorNames(book) as names" class="shelf__author">{{ names }}</span>
+        <app-visibility-badge [visibility]="book.visibility"></app-visibility-badge>
+      </li>
+    </ul>
+
+    <app-pagination [currentPage]="query.page" [totalPages]="totalPages" [totalItems]="state.total"
+                    [pageSize]="pageSize" (pageChange)="goToPage($event)"></app-pagination>
+  </ng-container>
+</div>

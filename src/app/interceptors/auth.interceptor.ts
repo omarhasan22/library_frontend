@@ -12,6 +12,13 @@ import { environment } from 'src/environments/environment';
 // Requests that must never trigger a refresh (they are how you get tokens in the first place).
 const AUTH_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/refresh'];
 
+/** True for requests to our API (environment.apiUrl), relative URLs included. */
+export function isApiRequest(url: string, apiUrl: string = environment.apiUrl): boolean {
+  if (!/^[a-z][a-z\d+.-]*:/i.test(url) && !url.startsWith('//')) return true; // relative: same origin
+  const base = apiUrl.replace(/\/+$/, '');
+  return url === base || url.startsWith(base + '/') || url.startsWith(base + '?');
+}
+
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
   // One refresh at a time: concurrent 401s all wait for the same request.
@@ -28,7 +35,9 @@ export class AuthInterceptor implements HttpInterceptor {
   }
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
-    if (AUTH_ENDPOINTS.some(path => req.url.includes(path))) {
+    // Only our own API gets the token. Other hosts (e.g. the signed Backblaze B2 upload URL) must never
+    // receive it: it would leak the session, and B2 rejects a signed request with an extra Authorization.
+    if (!isApiRequest(req.url) || AUTH_ENDPOINTS.some(path => req.url.includes(path))) {
       return next.handle(req);
     }
 

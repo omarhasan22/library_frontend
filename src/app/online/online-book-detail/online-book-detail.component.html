@@ -1,0 +1,99 @@
+<div class="app-container page">
+  <a class="back-link" routerLink="/online">
+    <i class="fas fa-arrow-right" aria-hidden="true"></i> العودة إلى المكتبة الإلكترونية
+  </a>
+
+  <div *ngIf="state.kind === 'loading'" class="surface surface-pad">
+    <app-skeleton variant="lines" [count]="6" label="جارٍ تحميل الكتاب…"></app-skeleton>
+  </div>
+
+  <div *ngIf="state.kind === 'not-found'" class="surface">
+    <app-empty-state kind="no-results" icon="fa-book" title="لم نجد هذا الكتاب"
+                     message="ربما حُذف أو تغيّر رابطه.">
+      <a class="btn btn-primary" routerLink="/online">تصفّح المكتبة الإلكترونية</a>
+    </app-empty-state>
+  </div>
+  <div *ngIf="state.kind === 'error'" class="surface">
+    <app-empty-state kind="error" title="تعذّر تحميل الكتاب" (retry)="retry()"></app-empty-state>
+  </div>
+
+  <ng-container *ngIf="state.kind === 'ok'">
+    <ng-container *ngIf="state.book as book">
+      <div class="book">
+        <div class="book__cover">
+          <app-book-cover [book]="book" size="lg"></app-book-cover>
+        </div>
+
+        <div class="book__main">
+          <app-page-header [title]="book.title || 'بدون عنوان'" [crumbs]="crumbs(book)">
+            <div subtitle class="byline">
+              <ng-container *ngIf="authors(book).length; else noAuthor">
+                <span class="byline__label">تأليف:</span>
+                <ng-container *ngFor="let a of authors(book); let last = last">
+                  <a routerLink="/online" [queryParams]="{ author: a._id }">{{ a.name }}</a><span *ngIf="!last">، </span>
+                </ng-container>
+              </ng-container>
+              <ng-template #noAuthor><span class="text-ink-600">المؤلف غير مسجّل</span></ng-template>
+            </div>
+          </app-page-header>
+
+          <div class="taxonomy">
+            <app-visibility-badge [visibility]="book.visibility"></app-visibility-badge>
+            <a *ngIf="book.category?._id" class="chip" routerLink="/online" [queryParams]="{ category: book.category._id }">
+              <i class="fas fa-layer-group" aria-hidden="true"></i>
+              <span><span class="visually-hidden">القسم: </span>{{ book.category.title }}</span>
+            </a>
+            <a *ngIf="book.subject?._id" class="chip chip-neutral" routerLink="/online" [queryParams]="{ subject: book.subject._id }">
+              <i class="fas fa-bookmark" aria-hidden="true"></i>
+              <span><span class="visually-hidden">الموضوع: </span>{{ book.subject.title }}</span>
+            </a>
+          </div>
+
+          <div class="book__actions">
+            <a *ngIf="book.hasDocument" class="btn btn-primary btn-lg" [routerLink]="['/online/books', book._id, 'read']">
+              <i class="fas fa-book-open" aria-hidden="true"></i> اقرأ الكتاب
+            </a>
+            <p *ngIf="!book.hasDocument" class="no-file" role="status">
+              <i class="fas fa-circle-info" aria-hidden="true"></i> لم يُرفع ملف PDF لهذا الكتاب بعد.
+              <a *ngIf="isAdmin" [routerLink]="['/online/books', book._id, 'edit']">ارفع الملف</a>
+            </p>
+          </div>
+
+          <section *ngIf="details(book).length" class="surface surface-pad" aria-labelledby="details-title">
+            <h2 id="details-title" class="section-title">بيانات الكتاب</h2>
+            <dl class="details">
+              <div *ngFor="let d of details(book)" class="details__row" [class.details__row--wide]="d.wide">
+                <dt>{{ d.label }}</dt>
+                <dd class="details__value">{{ d.value }}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section *ngIf="isAdmin" class="admin surface surface-pad" aria-labelledby="admin-title">
+            <h2 id="admin-title" class="section-title"><i class="fas fa-user-shield" aria-hidden="true"></i> إدارة الكتاب</h2>
+            <p class="admin__vis">
+              <ng-container *ngIf="book.visibility === 'online_only'; else isPublic">
+                هذا الكتاب <strong>للمكتبة الإلكترونية فقط</strong>: لا يظهر في الموقع العام.
+              </ng-container>
+              <ng-template #isPublic>
+                هذا الكتاب <strong>عام</strong>: يظهر في الموقع العام ويستطيع أي زائر قراءته.
+              </ng-template>
+            </p>
+            <div class="admin__buttons">
+              <a class="btn btn-secondary" [routerLink]="['/online/books', book._id, 'edit']">
+                <i class="fas fa-pen" aria-hidden="true"></i> تعديل / استبدال الملف
+              </a>
+              <button type="button" class="btn btn-secondary" (click)="toggleVisibility(book)" [disabled]="busy">
+                <i class="fas" [class.fa-globe]="book.visibility === 'online_only'" [class.fa-lock]="book.visibility !== 'online_only'" aria-hidden="true"></i>
+                {{ book.visibility === 'online_only' ? 'اجعله عاماً' : 'اقصره على المكتبة الإلكترونية' }}
+              </button>
+              <button type="button" class="btn btn-outline-danger" (click)="deleteBook(book)" [disabled]="busy">
+                <i class="fas fa-trash-can" aria-hidden="true"></i> حذف
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+</div>

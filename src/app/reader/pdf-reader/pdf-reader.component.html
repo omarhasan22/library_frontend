@@ -1,0 +1,75 @@
+<div class="reader">
+  <div class="reader__bar">
+    <div class="app-container reader__bar-inner">
+      <a class="reader__back" [routerLink]="backLink">
+        <i class="fas fa-arrow-right" aria-hidden="true"></i>
+        <span class="visually-hidden">العودة إلى صفحة الكتاب: </span>
+        <span class="reader__title">{{ bookTitle || 'الكتاب' }}</span>
+      </a>
+
+      <div *ngIf="state === 'ready'" class="reader__controls">
+        <div class="reader__group" role="group" aria-label="الصفحات">
+          <button type="button" class="btn btn-icon btn-secondary" (click)="prev()" [disabled]="page <= 1" aria-label="الصفحة السابقة">
+            <i class="fas fa-angle-right" aria-hidden="true"></i>
+          </button>
+          <label class="reader__page">
+            <span class="visually-hidden">رقم الصفحة</span>
+            <input type="number" lang="en" class="form-control form-control-sm" min="1" [max]="pageCount"
+                   [(ngModel)]="pageInput" (keydown.enter)="goTo(pageInput)" (blur)="goTo(pageInput)">
+            <span class="reader__of">من {{ pageCount }}</span>
+          </label>
+          <button type="button" class="btn btn-icon btn-secondary" (click)="next()" [disabled]="page >= pageCount" aria-label="الصفحة التالية">
+            <i class="fas fa-angle-left" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="reader__group" role="group" aria-label="التكبير">
+          <button type="button" class="btn btn-icon btn-secondary" (click)="zoomOut()" aria-label="تصغير">
+            <i class="fas fa-magnifying-glass-minus" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-sm btn-secondary reader__zoom" (click)="fitWidth()"
+                  [attr.aria-pressed]="zoom === 'fit'" title="ملاءمة العرض">{{ zoomPercent }}%</button>
+          <button type="button" class="btn btn-icon btn-secondary" (click)="zoomIn()" aria-label="تكبير">
+            <i class="fas fa-magnifying-glass-plus" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-icon btn-secondary" (click)="openInNewTab()"
+                aria-label="فتح الملف في نافذة جديدة (للتنزيل أو الطباعة)" title="فتح في نافذة جديدة">
+          <i class="fas fa-up-right-from-square" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div #stage class="reader__stage" [class.is-busy]="rendering" [hidden]="state !== 'ready'"
+       tabindex="0" aria-label="صفحة الكتاب">
+    <!-- dir="ltr": pdf.js positions every glyph itself; an inherited RTL direction would shift and reorder them. -->
+    <canvas #canvas dir="ltr" class="reader__canvas" role="img" [attr.aria-label]="'الصفحة ' + page + ' من ' + pageCount"></canvas>
+  </div>
+
+  <div *ngIf="state === 'loading'" class="reader__status" role="status">
+    <span class="spinner-border" aria-hidden="true"></span>
+    <p>جارٍ فتح الكتاب…</p>
+  </div>
+
+  <div *ngIf="state === 'not-found'" class="app-container page">
+    <div class="surface">
+      <app-empty-state kind="no-results" icon="fa-file-pdf" title="لا يوجد ملف لهذا الكتاب"
+                       message="ربما حُذف الكتاب أو ملفه، أو لا تملك صلاحية قراءته.">
+        <a class="btn btn-primary" [routerLink]="isOnline ? '/online' : '/books'">العودة إلى الكتب</a>
+      </app-empty-state>
+    </div>
+  </div>
+  <div *ngIf="state === 'storage-off'" class="app-container page">
+    <div class="surface">
+      <app-empty-state kind="error" icon="fa-cloud" title="قراءة الكتب غير متاحة حالياً"
+                       message="تخزين الملفات غير مُعدّ على الخادم بعد."></app-empty-state>
+    </div>
+  </div>
+  <div *ngIf="state === 'error'" class="app-container page">
+    <div class="surface">
+      <app-empty-state kind="error" title="تعذّر فتح الكتاب" (retry)="retry()"></app-empty-state>
+    </div>
+  </div>
+</div>

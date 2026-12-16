@@ -2,7 +2,7 @@ import { Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChi
 import { NavigationEnd, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
-import { AuthService, User } from '../services/auth.service';
+import { AuthService, User, hasOnlineAccess } from '../services/auth.service';
 import { ToastService } from '../shared/services/toast.service';
 import { environment } from 'src/environments/environment';
 
@@ -25,6 +25,10 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
   isLoggedIn = false;
   isAdmin = false;
+  /** Admins and users with the online library permission see the mode switch. */
+  hasOnlineAccess = false;
+  /** On /online/**: the header shows the online library's navigation. */
+  isOnlineMode = false;
   currentUser: User | null = null;
   isScrolled = false;
   openMenu: 'admin' | 'account' | null = null;
@@ -41,10 +45,18 @@ export class NavbarComponent implements OnInit, OnDestroy {
     { path: '/publishers', label: 'الناشرون', icon: 'fa-building' },
     { path: '/exports', label: 'التصدير', icon: 'fa-file-export' },
     { path: '/admin/display', label: 'شاشة العرض', icon: 'fa-tv' },
+    { path: '/admin/users', label: 'المستخدمون', icon: 'fa-users' },
     ...(environment as any).borrowingEnabled
       ? [{ path: '/admin/borrows', label: 'إدارة الاستعارات', icon: 'fa-book-open-reader' }]
       : []
   ];
+
+  /**
+   * The online library's own links (shown instead of the management links while in that mode).
+   * A field, rebuilt only when the user changes: a getter returning new objects would make *ngFor
+   * recreate the routerLinkActive links on every change detection, which never settles.
+   */
+  onlineLinks: NavLink[] = [];
 
   private subs = new Subscription();
 
@@ -65,6 +77,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
       this.currentUser = user;
       this.isLoggedIn = !!user;
       this.isAdmin = user?.role === 'admin';
+      this.hasOnlineAccess = hasOnlineAccess(user);
+      this.onlineLinks = [
+        { path: '/online', label: 'الفهرس', icon: 'fa-tablet-screen-button' },
+        ...(this.isAdmin ? [{ path: '/online/books/new', label: 'إضافة كتاب إلكتروني', icon: 'fa-plus' }] : [])
+      ];
     }));
 
     this.updateForUrl(this.router.url);
@@ -97,7 +114,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   search(event: Event): void {
     event.preventDefault();
     const q = this.query.trim();
-    this.router.navigate(['/books'], q ? { queryParams: { q } } : {});
+    this.router.navigate([this.isOnlineMode ? '/online' : '/books'], q ? { queryParams: { q } } : {});
     this.query = '';
   }
 
@@ -138,8 +155,9 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
   private updateForUrl(url: string): void {
     const path = url.split(/[?#]/)[0];
-    // The home page and the book list have their own large search box.
-    this.showSearch = path !== '/' && path !== '/books';
+    this.isOnlineMode = path === '/online' || path.startsWith('/online/');
+    // The home page, the book list and the online catalogue have their own large search box.
+    this.showSearch = path !== '/' && path !== '/books' && path !== '/online';
     this.isAdminRoute = this.adminLinks.some(link => path === link.path || path.startsWith(link.path + '/'))
       || path.startsWith('/edit-book/');
   }

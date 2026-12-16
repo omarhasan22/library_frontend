@@ -1,3 +1,12 @@
+export type BookVisibility = 'public' | 'online_only';
+
+export interface BookDocument {
+  fileName?: string;
+  sizeBytes?: number;
+  pageCount?: number;
+  uploadedAt?: string;
+}
+
 export class Book {
   _id?: string;
   title?: string;
@@ -46,6 +55,11 @@ export class Book {
   pageCount?: number;       // عدد الصفحات
   notes?: string;
   imageUrl?: string;
+  /** 'online_only' books exist only in the online library (never in the public catalogue). */
+  visibility?: BookVisibility;
+  /** True when the book has a PDF (stored in B2; open it through the document endpoint). */
+  hasDocument?: boolean;
+  document?: BookDocument;
   createdAt?: Date;
   updatedAt?: Date;
 }

@@ -1,0 +1,66 @@
+<div class="app-container page">
+  <app-page-header title="المستخدمون"
+                   subtitle="امنح صلاحية «المكتبة الإلكترونية» لمن يحتاج قراءة الكتب الخاصة بها. المشرفون يملكونها دائماً."
+                   [crumbs]="[{ label: 'الرئيسية', link: '/' }, { label: 'المستخدمون' }]"></app-page-header>
+
+  <div class="surface surface-pad toolbar">
+    <label for="users-q" class="visually-hidden">ابحث عن مستخدم</label>
+    <input id="users-q" type="search" class="form-control" placeholder="ابحث باسم المستخدم أو البريد…"
+           [ngModel]="search" (ngModelChange)="onSearch($event)" autocomplete="off">
+  </div>
+
+  <div *ngIf="state.kind === 'loading'" class="surface surface-pad">
+    <app-skeleton variant="rows" [count]="6" label="جارٍ تحميل المستخدمين…"></app-skeleton>
+  </div>
+  <div *ngIf="state.kind === 'error'" class="surface">
+    <app-empty-state kind="error" title="تعذّر تحميل المستخدمين" (retry)="reload()"></app-empty-state>
+  </div>
+
+  <ng-container *ngIf="state.kind === 'ok'">
+    <div *ngIf="!state.users.length" class="surface">
+      <app-empty-state kind="no-results" icon="fa-users" title="لا مستخدمين يطابقون البحث"></app-empty-state>
+    </div>
+
+    <div *ngIf="state.users.length" class="surface table-wrap">
+      <table class="table users-table mb-0">
+        <thead>
+          <tr>
+            <th scope="col">المستخدم</th>
+            <th scope="col" class="d-none d-md-table-cell">البريد</th>
+            <th scope="col">الدور</th>
+            <th scope="col">المكتبة الإلكترونية</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let u of state.users; trackBy: trackById">
+            <td>
+              <strong>{{ u.username }}</strong>
+              <span *ngIf="u._id === currentUserId" class="text-ink-600"> (أنت)</span>
+              <div class="d-md-none small text-ink-600">{{ u.email }}</div>
+            </td>
+            <td class="d-none d-md-table-cell text-ink-700">{{ u.email }}</td>
+            <td><span class="chip" [class.chip-neutral]="u.role !== 'admin'">{{ u.role === 'admin' ? 'مشرف' : 'مستخدم' }}</span></td>
+            <td>
+              <span *ngIf="u.role === 'admin'; else toggle" class="always">
+                <i class="fas fa-check" aria-hidden="true"></i> دائماً
+              </span>
+              <ng-template #toggle>
+                <div class="form-check form-switch m-0">
+                  <input class="form-check-input" type="checkbox" role="switch" [id]="'online-' + u._id"
+                         [checked]="hasOnline(u)" [disabled]="saving.has(u._id)" (change)="toggleOnline(u, $event)">
+                  <label class="form-check-label" [for]="'online-' + u._id">
+                    {{ hasOnline(u) ? 'مسموح' : 'غير مسموح' }}
+                    <span class="visually-hidden"> لـ {{ u.username }}</span>
+                  </label>
+                </div>
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination [currentPage]="page" [totalPages]="state.totalPages" [totalItems]="state.total"
+                    [pageSize]="pageSize" (pageChange)="goToPage($event)"></app-pagination>
+  </ng-container>
+</div>

@@ -11,6 +11,8 @@ export interface User {
   email: string;
   username: string;
   role?: string;
+  /** Extra capabilities granted by an admin, e.g. 'online_library'. */
+  permissions?: string[];
   avatar?: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -18,6 +20,12 @@ export interface User {
 }
 
 const USER_KEY = 'current_user';
+
+export const ONLINE_LIBRARY_PERMISSION = 'online_library';
+
+export function hasOnlineAccess(user: User | null | undefined): boolean {
+  return !!user && (user.role === 'admin' || (user.permissions || []).includes(ONLINE_LIBRARY_PERMISSION));
+}
 
 @Injectable({
   providedIn: 'root',
@@ -74,6 +82,11 @@ export class AuthService {
   // Check if user is admin (UI only; the API enforces roles itself)
   isAdmin(): boolean {
     return this.currentUser?.role === 'admin';
+  }
+
+  // Online library (UI only; the API enforces it): admins, and users granted the permission.
+  hasOnlineAccess(user: User | null = this.currentUser): boolean {
+    return hasOnlineAccess(user);
   }
 
   // Set login state - called after successful login

@@ -1,0 +1,152 @@
+<div class="app-container page book-form-page">
+  <app-page-header [title]="isEditMode ? 'تعديل كتاب إلكتروني' : 'إضافة كتاب إلكتروني'"
+                   [crumbs]="isEditMode
+                     ? [{ label: 'المكتبة الإلكترونية', link: '/online' }, { label: form.title || 'كتاب', link: ['/online/books', bookId] }, { label: 'تعديل' }]
+                     : [{ label: 'المكتبة الإلكترونية', link: '/online' }, { label: 'إضافة كتاب إلكتروني' }]">
+    <p subtitle class="text-ink-600">
+      كتاب رقمي مع ملف PDF يُقرأ في المتصفح. لا يحتاج موقعاً على الرف. الحقول المعلَّمة بـ * مطلوبة.
+    </p>
+  </app-page-header>
+
+  <div *ngIf="listsFailed" class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+    <span class="flex-fill">تعذّر تحميل قوائم المؤلفين والناشرين والأقسام، فلن تظهر الاقتراحات.</span>
+    <button type="button" class="btn btn-sm btn-secondary" (click)="loadLists()">إعادة المحاولة</button>
+  </div>
+
+  <div *ngIf="loadingBook" class="surface surface-pad">
+    <app-skeleton variant="lines" [count]="8" label="جارٍ تحميل بيانات الكتاب…"></app-skeleton>
+  </div>
+
+  <form *ngIf="!loadingBook" #f="ngForm" class="book-form" novalidate (submit)="$event.preventDefault(); save()">
+
+    <!-- 1. Basics -->
+    <section class="form-card surface" aria-labelledby="sec-basic">
+      <h2 id="sec-basic" class="form-card__title"><span class="form-card__num" aria-hidden="true">1</span> بيانات الكتاب</h2>
+
+      <div class="field">
+        <label for="ob-title" class="form-label">عنوان الكتاب<span class="req" aria-hidden="true"> *</span></label>
+        <input id="ob-title" name="title" class="form-control form-control-lg" [(ngModel)]="form.title"
+               required autocomplete="off" [class.is-invalid]="submitted && titleMissing"
+               [attr.aria-invalid]="submitted && titleMissing ? true : null" aria-describedby="ob-title-err">
+        <p *ngIf="submitted && titleMissing" id="ob-title-err" class="field-error">
+          <i class="fas fa-circle-exclamation" aria-hidden="true"></i> اكتب عنوان الكتاب.
+        </p>
+      </div>
+
+      <div class="field-grid field-grid--2">
+        <app-entity-picker name="authors" [(ngModel)]="form.authors" [options]="authors" [multiple]="true"
+                           label="المؤلف" newItemLabel="مؤلف" [createFn]="createAuthor" inputId="ob-authors"
+                           [hint]="loadingLists ? 'جارٍ تحميل المؤلفين…' : undefined"></app-entity-picker>
+        <app-entity-picker name="publishers" [(ngModel)]="form.publishers" [options]="publishers" labelKey="title"
+                           [multiple]="true" label="الناشر" newItemLabel="ناشر" [createFn]="createPublisher"
+                           inputId="ob-publishers"></app-entity-picker>
+        <app-entity-picker name="category" [(ngModel)]="form.category" [options]="categories" labelKey="title"
+                           label="القسم" [required]="true" newItemLabel="قسم" [createFn]="createCategory"
+                           inputId="ob-category" [class.picker-invalid]="submitted && categoryMissing"
+                           [errorText]="submitted && categoryMissing ? 'اختر قسم الكتاب.' : null"></app-entity-picker>
+        <app-entity-picker name="subject" [(ngModel)]="form.subject" [options]="subjects" labelKey="title"
+                           label="الموضوع" newItemLabel="موضوع" [createFn]="createSubject" inputId="ob-subject"
+                           [preferredIds]="subjectIdsForCategory"
+                           [hint]="subjectIdsForCategory.length ? 'تظهر مواضيع القسم المختار أولاً.' : undefined"></app-entity-picker>
+      </div>
+
+      <div class="field-grid field-grid--2">
+        <div class="field">
+          <label for="ob-year" class="form-label">سنة النشر</label>
+          <input id="ob-year" name="publicationYear" type="number" lang="en" min="1" class="form-control"
+                 [(ngModel)]="form.publicationYear">
+        </div>
+      </div>
+
+      <div class="field mt-3">
+        <label for="ob-notes" class="form-label">الوصف</label>
+        <textarea id="ob-notes" name="notes" class="form-control" rows="4" [(ngModel)]="form.notes"
+                  placeholder="نبذة عن الكتاب أو هذه النسخة الرقمية…"></textarea>
+      </div>
+    </section>
+
+    <!-- 2. Visibility -->
+    <section class="form-card surface" aria-labelledby="sec-vis">
+      <h2 id="sec-vis" class="form-card__title"><span class="form-card__num" aria-hidden="true">2</span> من يرى الكتاب؟</h2>
+      <div class="vis-options" role="radiogroup" aria-labelledby="sec-vis">
+        <label class="vis-option" [class.is-on]="form.visibility === 'online_only'">
+          <input type="radio" name="visibility" value="online_only" [(ngModel)]="form.visibility">
+          <span class="vis-option__body">
+            <strong><i class="fas fa-lock" aria-hidden="true"></i> للمكتبة الإلكترونية فقط</strong>
+            <span>يراه ويقرؤه المشرفون ومن منحتهم صلاحية المكتبة الإلكترونية. لا يظهر في الموقع العام.</span>
+          </span>
+        </label>
+        <label class="vis-option" [class.is-on]="form.visibility === 'public'">
+          <input type="radio" name="visibility" value="public" [(ngModel)]="form.visibility">
+          <span class="vis-option__body">
+            <strong><i class="fas fa-globe" aria-hidden="true"></i> عام</strong>
+            <span>يظهر في الموقع العام أيضاً، ويستطيع أي زائر قراءته دون تسجيل دخول.</span>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 3. PDF -->
+    <section class="form-card surface" aria-labelledby="sec-file">
+      <h2 id="sec-file" class="form-card__title"><span class="form-card__num" aria-hidden="true">3</span> ملف الكتاب (PDF)</h2>
+
+      <p *ngIf="currentDocument" class="current-file">
+        <i class="fas fa-file-pdf" aria-hidden="true"></i>
+        الملف الحالي: <strong>{{ currentDocument.fileName || 'ملف PDF' }}</strong>
+        <span *ngIf="currentFileSize" class="text-ink-600">({{ currentFileSize }})</span>.
+        اختر ملفاً جديداً لاستبداله.
+      </p>
+
+      <div class="field">
+        <label for="ob-file" class="form-label">{{ currentDocument ? 'استبدال الملف' : 'اختر ملف PDF' }}</label>
+        <input #fileInput id="ob-file" type="file" class="form-control" accept="application/pdf,.pdf"
+               (change)="onFileChange($event)" [disabled]="busy" [class.is-invalid]="!!fileError"
+               [attr.aria-invalid]="fileError ? true : null" aria-describedby="ob-file-help ob-file-err">
+        <p id="ob-file-help" class="field-help">PDF فقط، حتى {{ maxMb | num }} م.ب. يُرفع الملف مباشرة إلى التخزين بعد حفظ البيانات.</p>
+        <p *ngIf="fileError" id="ob-file-err" class="field-error" role="alert">
+          <i class="fas fa-circle-exclamation" aria-hidden="true"></i> {{ fileError }}
+        </p>
+      </div>
+
+      <p *ngIf="file && !busy" class="chosen-file">
+        <i class="fas fa-file-pdf" aria-hidden="true"></i> {{ file.name }} <span class="text-ink-600">({{ fileSize }})</span>
+        <button type="button" class="btn btn-sm btn-link" (click)="clearFile(fileInput)">إزالة</button>
+      </p>
+
+      <div *ngIf="phase === 'uploading' || phase === 'confirming'" class="upload" aria-live="polite">
+        <div class="upload__head">
+          <span>{{ phase === 'uploading' ? 'جارٍ رفع ' + (file?.name || 'الملف') + '…' : 'جارٍ التحقق من الملف…' }}</span>
+          <span class="tabular">{{ progress }}%</span>
+        </div>
+        <div class="progress" role="progressbar" aria-label="تقدّم رفع الملف" [attr.aria-valuenow]="progress"
+             aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar" [class.progress-bar-striped]="phase === 'confirming'"
+               [class.progress-bar-animated]="phase === 'confirming'" [style.width.%]="progress"></div>
+        </div>
+        <button *ngIf="phase === 'uploading'" type="button" class="btn btn-sm btn-outline-danger mt-2" (click)="cancelUpload()">
+          إلغاء الرفع
+        </button>
+      </div>
+
+      <p *ngIf="uploadError" class="field-error upload-error" role="alert">
+        <i class="fas fa-circle-exclamation" aria-hidden="true"></i> {{ uploadError }}
+        <span *ngIf="file">اضغط «حفظ» لإعادة المحاولة.</span>
+      </p>
+    </section>
+
+    <!-- Sticky actions -->
+    <div class="action-bar">
+      <div class="action-bar__info">
+        <span *ngIf="isDirty && !busy" class="dirty"><span class="dirty__dot" aria-hidden="true"></span> تغييرات غير محفوظة</span>
+      </div>
+      <div class="action-bar__buttons">
+        <button type="submit" class="btn btn-primary" [disabled]="busy">
+          <span *ngIf="busy" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          {{ phase === 'uploading' ? 'جارٍ الرفع…' : (isEditMode ? 'حفظ التغييرات' : 'حفظ الكتاب') }}
+        </button>
+        <button type="button" class="btn btn-link" (click)="cancel()" [disabled]="busy">إلغاء</button>
+      </div>
+    </div>
+  </form>
+</div>

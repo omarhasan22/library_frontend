@@ -202,3 +202,19 @@
   font-weight: 600;
   color: var(--ink-600);
 }
+
+/* Library mode switch: إدارة المكتبة | المكتبة الإلكترونية (online library permission holders only) */
+.mode-switch {
+  display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px;
+  background: var(--surface-sunken); border: 1px solid var(--line);
+}
+.mode-switch a {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  font-size: var(--fs-sm); font-weight: 500; color: var(--ink-700); white-space: nowrap; text-decoration: none;
+}
+.mode-switch a:hover { color: var(--ink-900); }
+.mode-switch a.is-on { background: var(--surface); color: var(--brand-700); font-weight: 600; box-shadow: 0 1px 3px rgba(31, 35, 36, .12); }
+.mode-switch a:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 1px; }
+/* Phones and tablets: the switch moves into the menu. */
+@media (max-width: 991.98px) { .mode-switch { display: none; } }
+@media (min-width: 992px) and (max-width: 1199.98px) { .mode-switch__label { display: none; } .mode-switch a { padding: 6px 10px; } }

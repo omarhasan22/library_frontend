@@ -33,13 +33,19 @@
           </ng-container>
           <ng-template #noAuthor><span class="text-ink-600">المؤلف غير مسجّل</span></ng-template>
         </div>
-        <ng-container actions *ngIf="isAdmin">
-          <a class="btn btn-secondary" [routerLink]="['/edit-book', book._id]">
-            <i class="fas fa-pen" aria-hidden="true"></i> تعديل
+        <ng-container actions>
+          <!-- The book's PDF (public books only reach this page), read in the browser -->
+          <a *ngIf="book.hasDocument" class="btn btn-primary" [routerLink]="['/books', book._id, 'read']">
+            <i class="fas fa-book-open" aria-hidden="true"></i> اقرأ الكتاب
           </a>
-          <button type="button" class="btn btn-outline-danger" (click)="deleteBook(book)" [disabled]="deleting">
-            <i class="fas fa-trash-can" aria-hidden="true"></i> حذف
-          </button>
+          <ng-container *ngIf="isAdmin">
+            <a class="btn btn-secondary" [routerLink]="['/edit-book', book._id]">
+              <i class="fas fa-pen" aria-hidden="true"></i> تعديل
+            </a>
+            <button type="button" class="btn btn-outline-danger" (click)="deleteBook(book)" [disabled]="deleting">
+              <i class="fas fa-trash-can" aria-hidden="true"></i> حذف
+            </button>
+          </ng-container>
         </ng-container>
       </app-page-header>
 

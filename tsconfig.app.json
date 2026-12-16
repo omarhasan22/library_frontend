@@ -3,6 +3,9 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "./out-tsc/app",
+    // ES modules (not the base config's CommonJS) so import() stays a real lazy chunk:
+    // the online library and the pdf.js reader load only when opened.
+    "module": "ES2022",
     "types": []
   },
   "files": [
