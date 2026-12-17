@@ -5,7 +5,7 @@ import { Subscription, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { BookService } from '../../services/book.service';
-import { AuthService } from '../../services/auth.service';
+import { AuthService, isAdminRole } from '../../services/auth.service';
 import { Book, volumeCount, volumeLabel } from '../../models/book.model';
 import { ToastService } from '../../shared/services/toast.service';
 import { ConfirmService } from '../../shared/services/confirm.service';
@@ -51,7 +51,7 @@ export class BookDetailComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.subs.add(this.authService.currentUser$.subscribe(user => (this.isAdmin = user?.role === 'admin')));
+    this.subs.add(this.authService.currentUser$.subscribe(user => (this.isAdmin = isAdminRole(user))));
     this.subs.add(this.route.paramMap.pipe(
       map(params => params.get('id') || ''),
       switchMap(id => {

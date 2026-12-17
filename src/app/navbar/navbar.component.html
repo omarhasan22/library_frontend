@@ -68,7 +68,7 @@
           <div id="account-menu" class="menu__panel menu__panel--end" [hidden]="openMenu !== 'account'">
             <div class="menu__who">
               <strong>{{ currentUser?.username }}</strong>
-              <span>{{ isAdmin ? 'مشرف' : 'مستخدم' }}</span>
+              <span>{{ roleLabel }}</span>
             </div>
             <a class="menu__link" routerLink="/profile" routerLinkActive="is-active">
               <i class="fas fa-user-gear" aria-hidden="true"></i><span>الملف الشخصي</span>

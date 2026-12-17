@@ -5,7 +5,7 @@ import { Subscription, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { Book, BookDocument, BookVisibility, volumeCount, volumeLabel } from '../../models/book.model';
-import { AuthService } from '../../services/auth.service';
+import { AuthService, isAdminRole } from '../../services/auth.service';
 import { OnlineLibraryService } from '../../services/online-library.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { ConfirmService } from '../../shared/services/confirm.service';
@@ -46,7 +46,7 @@ export class OnlineBookDetailComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.subs.add(this.auth.currentUser$.subscribe(u => (this.isAdmin = u?.role === 'admin')));
+    this.subs.add(this.auth.currentUser$.subscribe(u => (this.isAdmin = isAdminRole(u))));
     this.subs.add(this.route.paramMap.pipe(
       map(p => p.get('id') || ''),
       switchMap(id => {
@@ -123,7 +123,7 @@ export class OnlineBookDetailComponent implements OnInit, OnDestroy {
         }
       : {
           title: 'قصر الكتاب على المكتبة الإلكترونية؟',
-          message: `سيختفي «${book.title}» من الموقع العام، ولن يراه إلا المشرفون ومن لهم صلاحية المكتبة الإلكترونية.`,
+          message: `سيختفي «${book.title}» من الموقع العام، ولن يراه إلا من لهم صلاحية المكتبة الإلكترونية.`,
           confirmText: 'قصره على المكتبة الإلكترونية', tone: 'primary'
         });
     if (!ok || !book._id) return;

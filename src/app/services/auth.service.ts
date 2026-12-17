@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, throwError } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { catchError, map, shareReplay, tap } from 'rxjs/operators';
 import { TokenService } from './token.service';
 import { HttpClient } from '@angular/common/http';
 import { environment } from 'src/environments/environment';
@@ -10,8 +10,9 @@ export interface User {
   id?: string;
   email: string;
   username: string;
+  /** 'superadmin' | 'admin' | 'user'. */
   role?: string;
-  /** Extra capabilities granted by an admin, e.g. 'online_library'. */
+  /** Extra capabilities granted by a superadmin, e.g. 'online_library'. */
   permissions?: string[];
   avatar?: string;
   createdAt?: Date;
@@ -23,8 +24,23 @@ const USER_KEY = 'current_user';
 
 export const ONLINE_LIBRARY_PERMISSION = 'online_library';
 
+/** Admins and superadmins manage the library (books, authors, exports, display...). */
+export function isAdminRole(user: User | null | undefined): boolean {
+  return !!user && (user.role === 'admin' || user.role === 'superadmin');
+}
+
+/** Superadmins also manage users: roles and access to the online library. */
+export function isSuperadmin(user: User | null | undefined): boolean {
+  return !!user && user.role === 'superadmin';
+}
+
+/** Online library: superadmins always; admins and users only when granted the permission. */
 export function hasOnlineAccess(user: User | null | undefined): boolean {
-  return !!user && (user.role === 'admin' || (user.permissions || []).includes(ONLINE_LIBRARY_PERMISSION));
+  return !!user && (user.role === 'superadmin' || (user.permissions || []).includes(ONLINE_LIBRARY_PERMISSION));
+}
+
+export function roleLabel(role: string | null | undefined): string {
+  return role === 'superadmin' ? 'مشرف عام' : role === 'admin' ? 'مشرف' : 'مستخدم';
 }
 
 @Injectable({
@@ -37,6 +53,7 @@ export class AuthService {
   public isLoggedIn$: Observable<boolean>;
 
   private currentUserSubject: BehaviorSubject<User | null>;
+  private startupProfile$: Observable<User | null> | null = null;
   public currentUser$: Observable<User | null>;
 
   constructor(
@@ -58,10 +75,21 @@ export class AuthService {
     this.currentUserSubject = new BehaviorSubject<User | null>(storedUser);
     this.currentUser$ = this.currentUserSubject.asObservable();
 
-    // Logged in but no user data yet (e.g. new tab): fetch it once, here only.
-    if (hasSession && !storedUser) {
-      this.loadUserData().subscribe({ error: () => { /* interceptor handles auth failures */ } });
+    // Logged in: refresh the profile once per page load (the stored copy renders the page meanwhile),
+    // so a role or permission a superadmin changed applies on the next visit without logging in again.
+    // Guards wait for it (settledUser) instead of trusting the stored copy.
+    if (hasSession) {
+      this.startupProfile$ = this.loadUserData().pipe(
+        catchError(() => of(null)), // interceptor handles auth failures; offline: the stored user stays
+        shareReplay(1)
+      );
+      this.startupProfile$.subscribe();
     }
+  }
+
+  /** The user once this page load's profile refresh has finished (the stored user if it failed). */
+  settledUser(): Observable<User | null> {
+    return (this.startupProfile$ ?? of(null)).pipe(map(() => this.currentUser));
   }
 
   // Get current user value
@@ -79,12 +107,16 @@ export class AuthService {
     return this.tokenService.hasValidSession();
   }
 
-  // Check if user is admin (UI only; the API enforces roles itself)
+  // Check if user is admin or superadmin (UI only; the API enforces roles itself)
   isAdmin(): boolean {
-    return this.currentUser?.role === 'admin';
+    return isAdminRole(this.currentUser);
   }
 
-  // Online library (UI only; the API enforces it): admins, and users granted the permission.
+  isSuperadmin(): boolean {
+    return isSuperadmin(this.currentUser);
+  }
+
+  // Online library (UI only; the API enforces it): superadmins, and anyone granted the permission.
   hasOnlineAccess(user: User | null = this.currentUser): boolean {
     return hasOnlineAccess(user);
   }

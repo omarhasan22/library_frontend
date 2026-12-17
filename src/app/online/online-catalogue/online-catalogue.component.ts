@@ -5,7 +5,7 @@ import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { Book, BookVisibility, volumeCount } from '../../models/book.model';
 import { BookService } from '../../services/book.service';
-import { AuthService } from '../../services/auth.service';
+import { AuthService, isAdminRole } from '../../services/auth.service';
 import { OnlineLibraryService } from '../../services/online-library.service';
 import { TaxonomyService, TaxCategory, TaxSubject } from '../../shared/services/taxonomy.service';
 
@@ -78,7 +78,7 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
 
 
   ngOnInit(): void {
-    this.subs.add(this.auth.currentUser$.subscribe(u => (this.isAdmin = u?.role === 'admin')));
+    this.subs.add(this.auth.currentUser$.subscribe(u => (this.isAdmin = isAdminRole(u))));
 
     // The online library's own categories and subjects (D6), never the physical catalogue's.
     this.subs.add(this.taxonomy.load('online').subscribe({

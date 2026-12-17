@@ -9,7 +9,7 @@
       <div>
         <p class="who__name">{{ currentUser?.username }}</p>
         <p class="who__meta">
-          <span class="role-tag" [class.is-admin]="currentUser?.role === 'admin'">{{ currentUser?.role === 'admin' ? 'مشرف' : 'مستخدم' }}</span>
+          <span class="role-tag" [class.is-admin]="currentUser?.role === 'admin' || currentUser?.role === 'superadmin'">{{ roleLabel(currentUser?.role) }}</span>
           <span *ngIf="joined"> · عضو منذ {{ joined }}</span>
         </p>
       </div>

@@ -5,7 +5,7 @@ import { catchError, debounceTime, distinctUntilChanged, map, switchMap, tap } f
 
 import { BookPage, BookService } from '../../services/book.service';
 import { Book } from '../../models/book.model';
-import { AuthService } from '../../services/auth.service';
+import { AuthService, isAdminRole } from '../../services/auth.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { ConfirmService } from '../../shared/services/confirm.service';
 import { Taxonomy, TaxonomyService, TaxSubject, EMPTY_TAXONOMY } from '../../shared/services/taxonomy.service';
@@ -90,7 +90,7 @@ export class BookListComponent implements OnInit, OnDestroy {
     // Filters used to be restored silently from here; the URL is now the only source of truth.
     try { localStorage.removeItem('bookSearchFilters'); localStorage.removeItem('lastViewedBookPage'); } catch {}
 
-    this.subs.add(this.authService.currentUser$.subscribe(user => (this.isAdmin = user?.role === 'admin')));
+    this.subs.add(this.authService.currentUser$.subscribe(user => (this.isAdmin = isAdminRole(user))));
 
     this.subs.add(this.taxonomyService.load().pipe(catchError(() => of(EMPTY_TAXONOMY)))
       .subscribe(tax => { this.taxonomy = tax; this.chips = this.buildChips(); }));
