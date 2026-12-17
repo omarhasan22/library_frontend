@@ -4,7 +4,7 @@ import { Subscription, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { BookService, LocationSummary } from '../services/book.service';
-import { AuthService } from '../services/auth.service';
+import { AuthService, isAdminRole } from '../services/auth.service';
 import { Book } from '../models/book.model';
 import { TaxCategory, TaxonomyService } from '../shared/services/taxonomy.service';
 import { joinNames } from '../shared/utils/arabic';
@@ -56,7 +56,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.subs.add(this.authService.currentUser$.subscribe(user => (this.isAdmin = user?.role === 'admin')));
+    this.subs.add(this.authService.currentUser$.subscribe(user => (this.isAdmin = isAdminRole(user))));
     this.loadStats();
     this.loadCategories();
     this.loadRooms();

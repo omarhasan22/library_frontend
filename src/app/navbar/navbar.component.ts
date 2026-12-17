@@ -2,11 +2,13 @@ import { Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChi
 import { NavigationEnd, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
-import { AuthService, User, hasOnlineAccess } from '../services/auth.service';
+import { AuthService, User, hasOnlineAccess, isAdminRole, isSuperadmin, roleLabel } from '../services/auth.service';
 import { ToastService } from '../shared/services/toast.service';
 import { environment } from 'src/environments/environment';
 
 interface NavLink { path: string; label: string; icon: string; }
+
+const USERS_LINK = '/admin/users';
 
 /**
  * Site header. Sticky (not fixed), so pages need no top offset. Menus are plain disclosure buttons
@@ -24,8 +26,12 @@ export class NavbarComponent implements OnInit, OnDestroy {
   @ViewChild('mobileBtn') mobileBtn?: ElementRef<HTMLButtonElement>;
 
   isLoggedIn = false;
+  /** Admin or superadmin: the management menu. */
   isAdmin = false;
-  /** Admins and users with the online library permission see the mode switch. */
+  /** Superadmin: the management menu also has the users dashboard. */
+  isSuperadmin = false;
+  roleLabel = '';
+  /** Superadmins, and admins/users granted the online library, see the mode switch. */
   hasOnlineAccess = false;
   /** On /online/**: the header shows the online library's navigation. */
   isOnlineMode = false;
@@ -38,18 +44,21 @@ export class NavbarComponent implements OnInit, OnDestroy {
   query = '';
   readonly borrowingEnabled = !!(environment as any).borrowingEnabled;
 
-  readonly adminLinks: NavLink[] = [
+  private static readonly ALL_ADMIN_LINKS: NavLink[] = [
     { path: '/add-book', label: 'إضافة كتاب', icon: 'fa-plus' },
     { path: '/bulk-update', label: 'التحديث الجماعي', icon: 'fa-pen-to-square' },
     { path: '/authors', label: 'المؤلفون', icon: 'fa-user-pen' },
     { path: '/publishers', label: 'الناشرون', icon: 'fa-building' },
     { path: '/exports', label: 'التصدير', icon: 'fa-file-export' },
     { path: '/admin/display', label: 'شاشة العرض', icon: 'fa-tv' },
-    { path: '/admin/users', label: 'المستخدمون', icon: 'fa-users' },
+    { path: USERS_LINK, label: 'المستخدمون', icon: 'fa-users' },
     ...(environment as any).borrowingEnabled
       ? [{ path: '/admin/borrows', label: 'إدارة الاستعارات', icon: 'fa-book-open-reader' }]
       : []
   ];
+
+  /** The management menu: a field set with the user (the users dashboard is for superadmins only). */
+  adminLinks: NavLink[] = [];
 
   /**
    * The online library's own links (shown instead of the management links while in that mode).
@@ -76,8 +85,12 @@ export class NavbarComponent implements OnInit, OnDestroy {
     this.subs.add(this.authService.currentUser$.subscribe(user => {
       this.currentUser = user;
       this.isLoggedIn = !!user;
-      this.isAdmin = user?.role === 'admin';
+      this.isAdmin = isAdminRole(user);
+      this.isSuperadmin = isSuperadmin(user);
+      this.roleLabel = roleLabel(user?.role);
       this.hasOnlineAccess = hasOnlineAccess(user);
+      this.adminLinks = NavbarComponent.ALL_ADMIN_LINKS
+        .filter(link => link.path !== USERS_LINK || this.isSuperadmin);
       this.onlineLinks = [
         { path: '/online', label: 'الفهرس', icon: 'fa-tablet-screen-button' },
         ...(this.isAdmin ? [{ path: '/online/books/new', label: 'إضافة كتاب إلكتروني', icon: 'fa-plus' }] : [])
@@ -158,7 +171,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
     this.isOnlineMode = path === '/online' || path.startsWith('/online/');
     // The home page, the book list and the online catalogue have their own large search box.
     this.showSearch = path !== '/' && path !== '/books' && path !== '/online';
-    this.isAdminRoute = this.adminLinks.some(link => path === link.path || path.startsWith(link.path + '/'))
+    this.isAdminRoute = NavbarComponent.ALL_ADMIN_LINKS.some(link => path === link.path || path.startsWith(link.path + '/'))
       || path.startsWith('/edit-book/');
   }
 

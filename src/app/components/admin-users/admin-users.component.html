@@ -1,12 +1,29 @@
 <div class="app-container page">
-  <app-page-header title="المستخدمون"
-                   subtitle="امنح صلاحية «المكتبة الإلكترونية» لمن يحتاج قراءة الكتب الخاصة بها. المشرفون يملكونها دائماً."
+  <app-page-header title="المستخدمون والصلاحيات"
+                   subtitle="من يدير المكتبة، ومن يقرأ كتب المكتبة الإلكترونية. المشرف العام يملك كل الصلاحيات دائماً."
                    [crumbs]="[{ label: 'الرئيسية', link: '/' }, { label: 'المستخدمون' }]"></app-page-header>
 
+  <section class="tiles" aria-label="ملخص">
+    <app-stat-tile label="المستخدمون" [value]="summary?.users" icon="fa-users"></app-stat-tile>
+    <app-stat-tile label="المشرفون" [value]="adminsCount" icon="fa-user-shield"></app-stat-tile>
+    <app-stat-tile label="يدخلون المكتبة الإلكترونية" [value]="summary?.withOnlineAccess" icon="fa-tablet-screen-button"></app-stat-tile>
+  </section>
+
   <div class="surface surface-pad toolbar">
-    <label for="users-q" class="visually-hidden">ابحث عن مستخدم</label>
-    <input id="users-q" type="search" class="form-control" placeholder="ابحث باسم المستخدم أو البريد…"
-           [ngModel]="search" (ngModelChange)="onSearch($event)" autocomplete="off">
+    <div class="toolbar__search">
+      <label for="users-q" class="visually-hidden">ابحث عن مستخدم</label>
+      <input id="users-q" type="search" class="form-control" placeholder="ابحث باسم المستخدم أو البريد…"
+             [ngModel]="search" (ngModelChange)="onSearch($event)" autocomplete="off">
+    </div>
+    <div class="seg" role="group" aria-label="المكتبة الإلكترونية">
+      <button type="button" [class.is-on]="!access" [attr.aria-pressed]="!access" (click)="setAccess('')">الكل</button>
+      <button type="button" [class.is-on]="access === 'with'" [attr.aria-pressed]="access === 'with'" (click)="setAccess('with')">
+        <i class="fas fa-check" aria-hidden="true"></i> لهم المكتبة الإلكترونية
+      </button>
+      <button type="button" [class.is-on]="access === 'without'" [attr.aria-pressed]="access === 'without'" (click)="setAccess('without')">
+        <i class="fas fa-lock" aria-hidden="true"></i> بدونها
+      </button>
+    </div>
   </div>
 
   <div *ngIf="state.kind === 'loading'" class="surface surface-pad">
@@ -18,7 +35,7 @@
 
   <ng-container *ngIf="state.kind === 'ok'">
     <div *ngIf="!state.users.length" class="surface">
-      <app-empty-state kind="no-results" icon="fa-users" title="لا مستخدمين يطابقون البحث"></app-empty-state>
+      <app-empty-state kind="no-results" icon="fa-users" title="لا مستخدمين يطابقون البحث أو التصفية"></app-empty-state>
     </div>
 
     <div *ngIf="state.users.length" class="surface table-wrap">
@@ -35,13 +52,25 @@
           <tr *ngFor="let u of state.users; trackBy: trackById">
             <td>
               <strong>{{ u.username }}</strong>
-              <span *ngIf="u._id === currentUserId" class="text-ink-600"> (أنت)</span>
+              <span *ngIf="isSelf(u)" class="text-ink-600"> (أنت)</span>
               <div class="d-md-none small text-ink-600">{{ u.email }}</div>
             </td>
             <td class="d-none d-md-table-cell text-ink-700">{{ u.email }}</td>
-            <td><span class="chip" [class.chip-neutral]="u.role !== 'admin'">{{ u.role === 'admin' ? 'مشرف' : 'مستخدم' }}</span></td>
             <td>
-              <span *ngIf="u.role === 'admin'; else toggle" class="always">
+              <select *ngIf="canEditRole(u); else fixedRole" class="form-select form-select-sm role-select"
+                      [attr.aria-label]="'دور ' + u.username" [value]="u.role" [disabled]="saving.has(u._id)"
+                      (change)="changeRole(u, $event)">
+                <option value="user">مستخدم</option>
+                <option value="admin">مشرف</option>
+              </select>
+              <ng-template #fixedRole>
+                <span class="chip" [class.chip-super]="u.role === 'superadmin'" [class.chip-neutral]="u.role === 'user'">
+                  <i *ngIf="u.role === 'superadmin'" class="fas fa-crown" aria-hidden="true"></i> {{ roleLabel(u.role) }}
+                </span>
+              </ng-template>
+            </td>
+            <td>
+              <span *ngIf="u.role === 'superadmin'; else toggle" class="always">
                 <i class="fas fa-check" aria-hidden="true"></i> دائماً
               </span>
               <ng-template #toggle>
@@ -63,4 +92,10 @@
     <app-pagination [currentPage]="page" [totalPages]="state.totalPages" [totalItems]="state.total"
                     [pageSize]="pageSize" (pageChange)="goToPage($event)"></app-pagination>
   </ng-container>
+
+  <dl class="legend">
+    <div><dt>مشرف</dt><dd>يضيف الكتب ويعدّلها ويحذفها، ويدير المؤلفين والناشرين والتصدير وشاشة العرض.</dd></div>
+    <div><dt>المكتبة الإلكترونية</dt><dd>قراءة كتبها، ومنها الكتب الخاصة بها. ويستطيع المشرف الذي يملكها إضافة كتبها وتعديلها.</dd></div>
+    <div><dt>مشرف عام</dt><dd>كل ما سبق، وإدارة هذه الصفحة. يُعيَّن من الخادم فقط.</dd></div>
+  </dl>
 </div>

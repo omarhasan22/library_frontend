@@ -18,7 +18,7 @@ import { DisplayScreenComponent } from './components/display/display-screen/disp
 import { DisplayAdminComponent } from './components/display/display-admin/display-admin.component';
 import { AdminUsersComponent } from './components/admin-users/admin-users.component';
 import { NotFoundComponent } from './pages/not-found/not-found.component';
-import { authGuard, adminGuard, onlineGuard } from './guards/auth.guard';
+import { authGuard, adminGuard, onlineGuard, superadminGuard } from './guards/auth.guard';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 
 
@@ -47,9 +47,9 @@ const routes: Routes = [
   { path: 'edit-book/:id', component: AddBookComponent, canActivate: [adminGuard], canDeactivate: [unsavedChangesGuard], title: 'تعديل كتاب' },
   { path: 'admin/borrows', component: AdminBorrowsComponent, canActivate: [adminGuard], title: 'إدارة الاستعارات' },
   { path: 'admin/display', component: DisplayAdminComponent, canActivate: [adminGuard], title: 'إدارة شاشة العرض' },
-  { path: 'admin/users', component: AdminUsersComponent, canActivate: [adminGuard], title: 'المستخدمون' },
+  { path: 'admin/users', component: AdminUsersComponent, canActivate: [superadminGuard], title: 'المستخدمون' },
 
-  // Online library mode (admins and users with the 'online_library' permission), lazy-loaded.
+  // Online library mode (superadmins, and anyone granted the 'online_library' permission), lazy-loaded.
   { path: 'online', canActivate: [onlineGuard], loadChildren: () => import('./online/online.module').then(m => m.OnlineModule) },
 
   // Logged-in users

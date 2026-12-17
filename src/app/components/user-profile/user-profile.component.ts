@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
-import { AuthService } from '../../services/auth.service';
+import { AuthService, roleLabel } from '../../services/auth.service';
 import { ToastService } from '../../shared/services/toast.service';
 
 const LABELS: Record<string, string> = {
@@ -16,6 +16,7 @@ const DATE_FMT = new Intl.DateTimeFormat('ar-u-nu-latn', { dateStyle: 'long' });
   styleUrls: ['./user-profile.component.css']
 })
 export class UserProfileComponent implements OnInit {
+  readonly roleLabel = roleLabel;
   currentUser: any = null;
   loadingUser = true;
   profileForm: FormGroup;
