@@ -14,6 +14,9 @@
 .reader__page { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .reader__page input { width: 72px; text-align: center; }
 .reader__of { color: var(--ink-600); font-size: var(--fs-sm); white-space: nowrap; }
+.reader__volume { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.reader__volume select { max-width: 22ch; }
+.reader__next-volume { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin: 20px auto 0; color: var(--ink-700, var(--ink-900)); }
 .reader__zoom { min-width: 64px; font-variant-numeric: tabular-nums; }
 
 .reader__stage { flex: 1; overflow: auto; padding: 16px 12px 32px; text-align: center; outline: none; }

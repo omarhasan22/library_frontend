@@ -19,6 +19,17 @@ export interface TaxCategory {
   subjects: TaxSubject[];
 }
 
+/**
+ * Which tree: 'catalogue' = the physical library (every public page), 'online' = the online library's
+ * own categories and subjects. The two never share an item (decision D6).
+ */
+export type TaxonomyScope = 'catalogue' | 'online';
+
+/** Query params for a scope: the catalogue is the API default, so it sends none. */
+export function scopeParams(scope: TaxonomyScope): { scope?: string } {
+  return scope === 'online' ? { scope: 'online' } : {};
+}
+
 export interface Taxonomy {
   categories: TaxCategory[];
   subjects: TaxSubject[];
@@ -27,36 +38,41 @@ export interface Taxonomy {
 }
 
 /**
- * Categories (الأقسام) and subjects (المواضيع), loaded once per session and shared by every page
- * (home tiles, categories page, book filters, legacy-link resolution).
+ * Categories (الأقسام) and subjects (المواضيع), loaded once per session and scope and shared by every
+ * page (home tiles, categories page, book filters, legacy-link resolution). Public pages use the
+ * catalogue tree; the online library passes scope 'online' (only online-library users may load it).
  */
 @Injectable({ providedIn: 'root' })
 export class TaxonomyService {
   private readonly api = environment.apiUrl;
-  private cache$?: Observable<Taxonomy>;
+  private cache = new Map<TaxonomyScope, Observable<Taxonomy>>();
 
   constructor(private http: HttpClient) {}
 
-  load(): Observable<Taxonomy> {
-    if (!this.cache$) {
-      this.cache$ = combineLatest([
-        this.http.get<any[]>(`${this.api}/categories`),
-        this.http.get<any>(`${this.api}/subjects`)
+  load(scope: TaxonomyScope = 'catalogue'): Observable<Taxonomy> {
+    let cached = this.cache.get(scope);
+    if (!cached) {
+      const params = scopeParams(scope);
+      cached = combineLatest([
+        this.http.get<any[]>(`${this.api}/categories`, { params }),
+        this.http.get<any>(`${this.api}/subjects`, { params })
       ]).pipe(
         map(([rawCategories, rawSubjects]) => this.build(rawCategories, rawSubjects)),
         shareReplay({ bufferSize: 1, refCount: false }),
         catchError(err => {
-          this.cache$ = undefined; // allow a retry after a failure
+          this.cache.delete(scope); // allow a retry after a failure
           throw err;
         })
       );
+      this.cache.set(scope, cached);
     }
-    return this.cache$;
+    return cached;
   }
 
-  /** Forget the cache (after creating/renaming a category or subject). */
-  invalidate(): void {
-    this.cache$ = undefined;
+  /** Forget the cache (after creating/renaming a category or subject); no scope = both trees. */
+  invalidate(scope?: TaxonomyScope): void {
+    if (scope) this.cache.delete(scope);
+    else this.cache.clear();
   }
 
   /** Finds a category by id or by (normalized) exact title. */

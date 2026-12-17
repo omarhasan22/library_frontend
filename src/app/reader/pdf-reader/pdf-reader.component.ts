@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask } from 'pdfjs-dist';
 
 import { OnlineLibraryService } from '../../services/online-library.service';
+import { BookDocument, volumeLabel } from '../../models/book.model';
 import { BookService } from '../../services/book.service';
 import { pageTitle } from '../../app-title.strategy';
 
@@ -33,8 +34,15 @@ function loadPdfJs(): Promise<PdfJs> {
   return pdfjsPromise;
 }
 
+/** A page number that open() clamps to the volume's last page (used when stepping back a volume). */
+const LAST_PAGE = Number.MAX_SAFE_INTEGER;
+
+interface VolumeOption { n: number; label: string; }
+
 /**
  * Reads a book's PDF in the page, one page at a time (canvas), right-to-left controls.
+ * A book in several volumes (PDFs) opens volume ?v=n (default 1), with a volume picker; "next" on the
+ * last page continues into the next volume, "previous" on page 1 goes back to the previous one.
  * The PDF comes from a short-lived signed B2 URL (GET /books/:id/document). pdf.js fetches only the
  * byte ranges it needs, so a large book opens quickly; when the URL expires mid-reading, the next
  * failed fetch gets a fresh URL and reopens the document at the same page.
@@ -54,6 +62,11 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
   bookId = '';
   bookTitle = '';
   isOnline = false;
+  /** The open volume (1-based) and how many the book has. */
+  volume = 1;
+  volumeCount = 1;
+  volumeOptions: VolumeOption[] = [];
+  private documents: BookDocument[] = [];
   page = 1;
   pageInput = 1;
   pageCount = 0;
@@ -81,6 +94,29 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
     return this.isOnline ? ['/online/books', this.bookId] : ['/books', this.bookId];
   }
 
+  get hasVolumes(): boolean {
+    return this.volumeCount > 1;
+  }
+
+  get volumeName(): string {
+    return volumeLabel(this.documents[this.volume - 1], this.volume);
+  }
+
+  get hasNextVolume(): boolean { return this.volume < this.volumeCount; }
+  get hasPrevVolume(): boolean { return this.volume > 1; }
+
+  /** Moving forward is possible: another page, or (on the last page) the next volume. */
+  get canNext(): boolean { return this.page < this.pageCount || this.hasNextVolume; }
+  get canPrev(): boolean { return this.page > 1 || this.hasPrevVolume; }
+
+  get nextLabel(): string {
+    return this.page >= this.pageCount && this.hasNextVolume ? 'الجزء التالي' : 'الصفحة التالية';
+  }
+
+  get prevLabel(): string {
+    return this.page <= 1 && this.hasPrevVolume ? 'الجزء السابق' : 'الصفحة السابقة';
+  }
+
   get zoomPercent(): number {
     return Math.round(this.scale * 100);
   }
@@ -88,6 +124,7 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.bookId = this.route.snapshot.pathFromRoot.map(r => r.paramMap.get('id')).filter(Boolean).pop() || '';
     this.isOnline = this.router.url.startsWith('/online');
+    this.volume = Math.max(1, parseInt(this.route.snapshot.queryParamMap.get('v') || '1', 10) || 1);
     this.loadTitle();
     this.open(1);
   }
@@ -103,9 +140,12 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
   async open(startPage: number): Promise<void> {
     this.state = 'loading';
     this.closeDocument();
+    const volume = this.volume;
     try {
-      const [link, pdfjs] = await Promise.all([firstValueFrom(this.online.documentUrl(this.bookId)), loadPdfJs()]);
-      if (this.destroyed) return;
+      const [link, pdfjs] = await Promise.all([firstValueFrom(this.online.documentUrl(this.bookId, volume)), loadPdfJs()]);
+      // The reader switched to another volume while this one was opening: that call owns the state.
+      if (this.destroyed || volume !== this.volume) return;
+      if (link.volumeCount) this.setVolumeCount(link.volumeCount);
       this.loadingTask = pdfjs.getDocument({
         url: link.url,
         // Fetch only the parts being read (range requests), not the whole file in the background.
@@ -120,7 +160,7 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
         cMapPacked: true
       });
       const doc = await this.loadingTask.promise;
-      if (this.destroyed) {
+      if (this.destroyed || volume !== this.volume) {
         doc.destroy();
         return;
       }
@@ -130,7 +170,8 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
       this.state = 'ready';
       setTimeout(() => this.render());
     } catch (err: any) {
-      if (this.destroyed) return;
+      // Destroyed, or a newer open() (another volume) replaced this one: not this call's error to show.
+      if (this.destroyed || volume !== this.volume) return;
       this.state = err?.status === 404 ? 'not-found' : err?.status === 503 ? 'storage-off' : 'error';
     }
   }
@@ -152,10 +193,49 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
     book$.subscribe({
       next: book => {
         this.bookTitle = book?.title || '';
-        if (this.bookTitle) this.title.setTitle(pageTitle(`قراءة: ${this.bookTitle}`));
+        this.documents = book?.documents || [];
+        if (this.documents.length) this.setVolumeCount(this.documents.length);
+        this.updateTitle();
       },
       error: () => { /* the reader works without the title */ }
     });
+  }
+
+  // ---------- volumes ----------
+
+  /** Opens volume n at `startPage` (page 1 by default) and records it in the URL without a history entry. */
+  openVolume(n: number, startPage = 1): void {
+    const target = Math.min(Math.max(1, Math.round(n) || 1), this.volumeCount);
+    if (target === this.volume && this.state === 'ready') return;
+    this.volume = target;
+    this.updateTitle();
+    // replaceUrl: Back leaves the reader instead of stepping through the volumes read.
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { v: target === 1 ? null : target },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+    this.stageRef?.nativeElement.scrollTo({ top: 0 });
+    this.open(startPage);
+  }
+
+  onVolumePicked(value: string | number): void {
+    this.openVolume(Number(value));
+  }
+
+  private setVolumeCount(count: number): void {
+    this.volumeCount = Math.max(1, count, this.volume);
+    this.volumeOptions = Array.from({ length: this.volumeCount }, (_, i) => ({
+      n: i + 1,
+      label: volumeLabel(this.documents[i], i + 1)
+    }));
+  }
+
+  private updateTitle(): void {
+    if (!this.bookTitle) return;
+    const name = this.hasVolumes ? ` (${this.volumeName})` : '';
+    this.title.setTitle(pageTitle(`قراءة: ${this.bookTitle}${name}`));
   }
 
   // ---------- rendering ----------
@@ -218,8 +298,16 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
     this.render();
   }
 
-  next(): void { this.goTo(this.page + 1); }
-  prev(): void { this.goTo(this.page - 1); }
+  next(): void {
+    if (this.page >= this.pageCount && this.hasNextVolume) this.openVolume(this.volume + 1);
+    else this.goTo(this.page + 1);
+  }
+
+  prev(): void {
+    // Back from page 1 of a volume continues at the last page of the previous one.
+    if (this.page <= 1 && this.hasPrevVolume) this.openVolume(this.volume - 1, LAST_PAGE);
+    else this.goTo(this.page - 1);
+  }
 
   zoomIn(): void { this.setZoom(this.scale * 1.25); }
   zoomOut(): void { this.setZoom(this.scale / 1.25); }
@@ -232,7 +320,7 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
   /** A new tab with the browser's own viewer (also how to download or print). */
   openInNewTab(): void {
     const tab = window.open('', '_blank');
-    this.online.documentUrl(this.bookId).subscribe({
+    this.online.documentUrl(this.bookId, this.volume).subscribe({
       next: link => {
         if (tab) {
           tab.opener = null;

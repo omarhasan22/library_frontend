@@ -28,4 +28,6 @@
 .shelf__link:hover app-book-cover, .shelf__link:focus-visible app-book-cover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
 .shelf__link:hover .shelf__title { color: var(--brand-700); }
 .shelf__title { font-weight: 600; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shelf__badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.shelf__volumes { font-size: var(--fs-xs, .75rem); }
 .shelf__author { font-size: var(--fs-sm); color: var(--ink-600); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }

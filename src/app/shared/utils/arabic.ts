@@ -66,13 +66,14 @@ export const AR_NOUNS: Record<string, ArNoun> = {
   publisher: { one: 'ناشر واحد', two: 'ناشران', few: 'ناشرين', many: 'ناشراً', zero: 'لا ناشرين' },
   result: { one: 'نتيجة واحدة', two: 'نتيجتان', few: 'نتائج', many: 'نتيجة', zero: 'لا نتائج' },
   day: { one: 'يوم واحد', two: 'يومان', few: 'أيام', many: 'يوماً', zero: '0 يوم' },
-  page: { one: 'صفحة واحدة', two: 'صفحتان', few: 'صفحات', many: 'صفحة', zero: '0 صفحة' }
+  page: { one: 'صفحة واحدة', two: 'صفحتان', few: 'صفحات', many: 'صفحة', zero: '0 صفحة' },
+  volume: { one: 'جزء واحد', two: 'جزءان', few: 'أجزاء', many: 'جزءاً', zero: 'لا أجزاء' }
 };
 
 /** The singular used for "other" (100, 1000, ...): "100 كتاب". */
 const AR_SINGULAR: Record<string, string> = {
   book: 'كتاب', subject: 'موضوع', category: 'قسم', author: 'مؤلف', publisher: 'ناشر',
-  result: 'نتيجة', day: 'يوم', page: 'صفحة'
+  result: 'نتيجة', day: 'يوم', page: 'صفحة', volume: 'جزء'
 };
 
 export function arCount(n: number | null | undefined, noun: keyof typeof AR_NOUNS | ArNoun): string {

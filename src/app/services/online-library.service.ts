@@ -18,7 +18,16 @@ export interface OnlineListArgs {
   sort?: '' | 'recent';
 }
 
-export interface DocumentLink { url: string; expiresAt: string; }
+export interface DocumentLink {
+  url: string;
+  expiresAt: string;
+  /** The volume this URL opens (1-based) and how many the book has. */
+  volume?: number;
+  volumeCount?: number;
+}
+
+/** One entry of a volume reorder: the volume's current number (1-based) and its label. */
+export interface VolumeOrderItem { from: number; label?: string; }
 
 export interface UploadTicket {
   uploadUrl: string;
@@ -76,9 +85,13 @@ export class OnlineLibraryService {
     return this.http.delete(`${this.api}/online/books/${id}`);
   }
 
-  /** A short-lived signed URL to the book's PDF (public books: anyone; online_only: permission). */
-  documentUrl(id: string): Observable<DocumentLink> {
-    return this.http.get<DocumentLink>(`${this.api}/books/${id}/document`);
+  /**
+   * A short-lived signed URL to one volume's PDF (1-based; public books: anyone; online_only: permission).
+   * 404 when the book has no such volume.
+   */
+  documentUrl(id: string, volume = 1): Observable<DocumentLink> {
+    const params = new HttpParams().set('v', Math.max(1, Math.floor(volume) || 1));
+    return this.http.get<DocumentLink>(`${this.api}/books/${id}/document`, { params });
   }
 
   requestUpload(id: string, file: File): Observable<UploadTicket> {
@@ -99,8 +112,24 @@ export class OnlineLibraryService {
     );
   }
 
-  /** The server checks the uploaded object (size, PDF signature) and attaches it to the book. */
-  completeUpload(id: string, key: string, fileName: string): Observable<Book> {
-    return this.http.post<Book>(`${this.api}/online/books/${id}/document/complete`, { key, fileName });
+  /**
+   * The server checks the uploaded object (size, PDF signature) and attaches it to the book: as a new
+   * last volume, or in place of volume `replace` (1-based; the old file is deleted server-side).
+   */
+  completeUpload(id: string, key: string, fileName: string, label?: string, replace?: number): Observable<Book> {
+    const body: Record<string, unknown> = { key, fileName };
+    if (label !== undefined) body['label'] = label;
+    if (replace !== undefined) body['replace'] = replace;
+    return this.http.post<Book>(`${this.api}/online/books/${id}/document/complete`, body);
+  }
+
+  /** Removes volume n (1-based) and its file. */
+  removeVolume(id: string, n: number): Observable<Book> {
+    return this.http.delete<Book>(`${this.api}/online/books/${id}/documents/${n}`);
+  }
+
+  /** New order and labels: every current volume exactly once, listed in the new reading order. */
+  reorderVolumes(id: string, volumes: VolumeOrderItem[]): Observable<Book> {
+    return this.http.put<Book>(`${this.api}/online/books/${id}/documents`, { volumes });
   }
 }

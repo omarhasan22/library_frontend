@@ -73,7 +73,12 @@
           <span class="shelf__title">{{ book.title }}</span>
         </a>
         <span *ngIf="authorNames(book) as names" class="shelf__author">{{ names }}</span>
-        <app-visibility-badge [visibility]="book.visibility"></app-visibility-badge>
+        <span class="shelf__badges">
+          <app-visibility-badge [visibility]="book.visibility"></app-visibility-badge>
+          <span *ngIf="volumes(book) > 1" class="chip chip-neutral shelf__volumes">
+            <i class="fas fa-layer-group" aria-hidden="true"></i> {{ volumes(book) | arCount:'volume' }}
+          </span>
+        </span>
       </li>
     </ul>
 

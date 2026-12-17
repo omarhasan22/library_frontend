@@ -6,7 +6,7 @@ import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { BookService } from '../../services/book.service';
 import { AuthService } from '../../services/auth.service';
-import { Book } from '../../models/book.model';
+import { Book, volumeCount, volumeLabel } from '../../models/book.model';
 import { ToastService } from '../../shared/services/toast.service';
 import { ConfirmService } from '../../shared/services/confirm.service';
 import { ListReturnService } from '../../books/list-return.service';
@@ -87,6 +87,15 @@ export class BookDetailComponent implements OnInit, OnDestroy {
     crumbs.push({ label: book.title || 'كتاب' });
     return crumbs;
   }
+
+  /** One read link per volume when the book's PDF is split into several (empty otherwise). */
+  volumes(book: Book): { n: number; label: string }[] {
+    if (volumeCount(book) < 2) return [];
+    return (book.documents || []).map((d, i) => ({ n: i + 1, label: volumeLabel(d, i + 1) }));
+  }
+
+  /** volumes() builds new objects on every check: track by number so the links aren't re-created. */
+  readonly trackVolume = (_: number, v: { n: number }) => v.n;
 
   authors(book: Book): Person[] {
     return this.people(book.authors, 'authors');

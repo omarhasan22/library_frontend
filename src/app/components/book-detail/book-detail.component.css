@@ -15,6 +15,9 @@
 
 .taxonomy { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 20px; }
 .taxonomy .chip { white-space: normal; }
+.volumes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 20px; }
+.volumes__label { font-weight: 600; color: var(--ink-600); font-size: var(--fs-sm); }
+.volumes .chip { white-space: normal; }
 
 .detail-grid { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
 @media (min-width: 992px) {

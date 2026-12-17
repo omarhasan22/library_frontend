@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 
-import { Book, BookVisibility } from '../../models/book.model';
+import { Book, BookDocument, BookVisibility, volumeCount, volumeLabel } from '../../models/book.model';
 import { AuthService } from '../../services/auth.service';
 import { OnlineLibraryService } from '../../services/online-library.service';
 import { ToastService } from '../../shared/services/toast.service';
@@ -15,6 +15,7 @@ import { formatFileSize } from '../file-size';
 
 type State = { kind: 'loading' } | { kind: 'ok'; book: Book } | { kind: 'not-found' } | { kind: 'error' };
 interface Detail { label: string; value: string | null; wide?: boolean; }
+interface VolumeView { n: number; label: string; pages: number | null; size: string | null; }
 
 /**
  * /online/books/:id — a book of the online library: cover, details (no shelf location), "read".
@@ -80,18 +81,37 @@ export class OnlineBookDetailComponent implements OnInit, OnDestroy {
     const num = (n?: number | null) => (n === null || n === undefined || (n as any) === '' ? null : String(n));
     const names = (list?: { name?: string; title?: string }[]) =>
       (list || []).map(x => x?.name || x?.title).filter(Boolean).join('، ') || null;
+    // Totals over every volume (a one-PDF book is a list of one).
+    const docs: BookDocument[] = book.documents || [];
+    const pages = docs.reduce((n, d) => n + (d.pageCount || 0), 0);
+    const size = docs.reduce((n, d) => n + (d.sizeBytes || 0), 0);
     const all: Detail[] = [
       { label: 'الناشر', value: names(book.publishers) },
       { label: 'المحقق', value: names(book.editors) },
       { label: 'الشارح', value: names(book.commentators) },
       { label: 'سنة النشر', value: num(book.publicationYear) },
       { label: 'رقم الطبعة', value: num(book.editionNumber) },
-      { label: 'عدد الصفحات', value: num(book.document?.pageCount ?? book.pageCount) },
-      { label: 'حجم الملف', value: book.document?.sizeBytes ? formatFileSize(book.document.sizeBytes) : null },
+      { label: 'عدد الأجزاء', value: docs.length > 1 ? String(docs.length) : null },
+      { label: 'عدد الصفحات', value: num(pages || book.pageCount) },
+      { label: docs.length > 1 ? 'حجم الملفات' : 'حجم الملف', value: size ? formatFileSize(size) : null },
       { label: 'الوصف', value: (book.notes || '').trim() || null, wide: true }
     ];
     return all.filter(d => d.value !== null);
   }
+
+  /** The volumes list, shown only when the book has more than one PDF. */
+  volumes(book: Book): VolumeView[] {
+    if (volumeCount(book) < 2) return [];
+    return (book.documents || []).map((d, i) => ({
+      n: i + 1,
+      label: volumeLabel(d, i + 1),
+      pages: d.pageCount || null,
+      size: d.sizeBytes ? formatFileSize(d.sizeBytes) : null
+    }));
+  }
+
+  /** volumes() builds new objects on every check: track by number so the rows aren't re-created. */
+  readonly trackVolume = (_: number, v: VolumeView) => v.n;
 
   async toggleVisibility(book: Book): Promise<void> {
     const next: BookVisibility = book.visibility === 'online_only' ? 'public' : 'online_only';

@@ -3,7 +3,7 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 
-import { Book, BookVisibility } from '../../models/book.model';
+import { Book, BookVisibility, volumeCount } from '../../models/book.model';
 import { BookService } from '../../services/book.service';
 import { AuthService } from '../../services/auth.service';
 import { OnlineLibraryService } from '../../services/online-library.service';
@@ -80,7 +80,8 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.subs.add(this.auth.currentUser$.subscribe(u => (this.isAdmin = u?.role === 'admin')));
 
-    this.subs.add(this.taxonomy.load().subscribe({
+    // The online library's own categories and subjects (D6), never the physical catalogue's.
+    this.subs.add(this.taxonomy.load('online').subscribe({
       next: tax => {
         this.categories = tax.categories;
         this.subjects = tax.subjects;
@@ -115,6 +116,11 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
         );
       })
     ).subscribe(state => (this.state = state)));
+  }
+
+  /** Number of volumes, shown as a badge on the cover when there is more than one. */
+  volumes(book: Book): number {
+    return volumeCount(book);
   }
 
   ngOnDestroy(): void {

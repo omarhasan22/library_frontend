@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { Book } from '../models/book.model';
 import { ApiArgs } from '../books/book-query';
 import { environment } from '../../environments/environment';
+import { TaxonomyScope, scopeParams } from '../shared/services/taxonomy.service';
 
 export interface LocationSummary {
   rooms: { room: string; count: number; walls: { wall: string; count: number }[] }[];
@@ -172,26 +173,28 @@ export class BookService {
 
   // ============== CATEGORY ROUTES ==============
 
-  getCategories(): Observable<any[]> {
-    return this.http.get<any[]>(`${this.apiUrl}/categories`);
+  /** The catalogue's categories, or the online library's with scope 'online' (D6: separate trees). */
+  getCategories(scope: TaxonomyScope = 'catalogue'): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/categories`, { params: scopeParams(scope) });
   }
 
   getCategoryById(id: string): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/categories/${id}`);
   }
 
-  createCategory(category: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/categories`, category);
+  /** `scope` is fixed at creation: an online category can never become a catalogue one, or back. */
+  createCategory(category: { title: string }, scope: TaxonomyScope = 'catalogue'): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/categories`, { ...category, ...scopeParams(scope) });
   }
 
   // ============== SUBJECT ROUTES ==============
 
-  getSubjects(): Observable<any[]> {
-    return this.http.get<any[]>(`${this.apiUrl}/subjects`);
+  getSubjects(scope: TaxonomyScope = 'catalogue'): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/subjects`, { params: scopeParams(scope) });
   }
 
-  createSubject(subject: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/subjects`, subject);
+  createSubject(subject: { title: string }, scope: TaxonomyScope = 'catalogue'): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/subjects`, { ...subject, ...scopeParams(scope) });
   }
 
   // ============== PUBLISHER ROUTES ==============

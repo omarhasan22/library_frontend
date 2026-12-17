@@ -61,6 +61,14 @@
         </a>
       </div>
 
+      <!-- A PDF in several volumes: one read link per volume -->
+      <nav *ngIf="volumes(book).length" class="volumes" aria-label="أجزاء الكتاب">
+        <span class="volumes__label">الأجزاء:</span>
+        <a *ngFor="let v of volumes(book); trackBy: trackVolume" class="chip chip-neutral" [routerLink]="['/books', book._id, 'read']" [queryParams]="{ v: v.n }">
+          <i class="fas fa-book-open" aria-hidden="true"></i> {{ v.label }}
+        </a>
+      </nav>
+
       <div class="detail-grid">
         <!-- Location: first on phones, side column on desktop -->
         <aside class="location surface surface-pad" aria-labelledby="loc-title">

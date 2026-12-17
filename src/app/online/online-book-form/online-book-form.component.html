@@ -87,53 +87,126 @@
       </div>
     </section>
 
-    <!-- 3. PDF -->
+    <!-- 3. PDFs (one, or several volumes) -->
     <section class="form-card surface" aria-labelledby="sec-file">
-      <h2 id="sec-file" class="form-card__title"><span class="form-card__num" aria-hidden="true">3</span> ملف الكتاب (PDF)</h2>
-
-      <p *ngIf="currentDocument" class="current-file">
-        <i class="fas fa-file-pdf" aria-hidden="true"></i>
-        الملف الحالي: <strong>{{ currentDocument.fileName || 'ملف PDF' }}</strong>
-        <span *ngIf="currentFileSize" class="text-ink-600">({{ currentFileSize }})</span>.
-        اختر ملفاً جديداً لاستبداله.
+      <h2 id="sec-file" class="form-card__title"><span class="form-card__num" aria-hidden="true">3</span> ملفات الكتاب (PDF)</h2>
+      <p class="field-help mb-3">
+        كتاب من عدة أجزاء يبقى كتاباً واحداً: ارفع ملف كل جزء، ورتّبها بترتيب القراءة. اسم الجزء يظهر في القارئ
+        (اتركه فارغاً ليظهر «الجزء 1، الجزء 2…»).
       </p>
 
-      <div class="field">
-        <label for="ob-file" class="form-label">{{ currentDocument ? 'استبدال الملف' : 'اختر ملف PDF' }}</label>
-        <input #fileInput id="ob-file" type="file" class="form-control" accept="application/pdf,.pdf"
-               (change)="onFileChange($event)" [disabled]="busy" [class.is-invalid]="!!fileError"
-               [attr.aria-invalid]="fileError ? true : null" aria-describedby="ob-file-help ob-file-err">
-        <p id="ob-file-help" class="field-help">PDF فقط، حتى {{ maxMb | num }} م.ب. يُرفع الملف مباشرة إلى التخزين بعد حفظ البيانات.</p>
-        <p *ngIf="fileError" id="ob-file-err" class="field-error" role="alert">
-          <i class="fas fa-circle-exclamation" aria-hidden="true"></i> {{ fileError }}
+      <!-- Stored volumes (edit mode): rename, reorder, replace the file, remove — applied on save -->
+      <ol *ngIf="volumes.length" class="vol-list" aria-label="الأجزاء المرفوعة">
+        <li *ngFor="let v of volumes; let i = index; let first = first; let last = last" class="vol" [class.is-removed]="v.removed">
+          <span class="vol__num" aria-hidden="true">{{ v.removed ? '–' : numberOf(v) }}</span>
+          <div class="vol__body">
+            <input class="form-control form-control-sm vol__label" [(ngModel)]="v.label" [ngModelOptions]="{ standalone: true }"
+                   [placeholder]="'الجزء ' + numberOf(v)" [disabled]="busy || v.removed"
+                   [attr.aria-label]="'اسم الجزء ' + (i + 1)">
+            <span class="vol__file">
+              <i class="fas fa-file-pdf" aria-hidden="true"></i> {{ v.fileName || 'ملف PDF' }}
+              <span *ngIf="v.sizeBytes" class="text-ink-600">({{ size(v.sizeBytes) }})</span>
+            </span>
+            <span *ngIf="v.removed" class="vol__note vol__note--danger">سيُحذف هذا الجزء وملفه عند الحفظ.</span>
+            <ng-container *ngIf="v.replacement as r">
+              <span class="vol__note">
+                <i class="fas fa-arrow-right-arrow-left" aria-hidden="true"></i>
+                سيُستبدل بـ <strong>{{ r.file.name }}</strong> <span class="text-ink-600">({{ size(r.file.size) }})</span>
+                <button *ngIf="!busy" type="button" class="btn btn-sm btn-link p-0 ms-1" (click)="clearReplacement(v)">تراجع</button>
+              </span>
+              <ng-container *ngTemplateOutlet="uploadStatus; context: { $implicit: r }"></ng-container>
+            </ng-container>
+          </div>
+          <div class="vol__actions">
+            <button type="button" class="btn btn-icon btn-sm btn-secondary" (click)="move(volumes, i, -1)" [disabled]="busy || first"
+                    aria-label="تقديم الجزء" title="تقديم"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-icon btn-sm btn-secondary" (click)="move(volumes, i, 1)" [disabled]="busy || last"
+                    aria-label="تأخير الجزء" title="تأخير"><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
+            <label *ngIf="!v.removed" class="btn btn-sm btn-secondary mb-0" [class.disabled]="busy">
+              استبدال الملف
+              <input type="file" class="visually-hidden" accept="application/pdf,.pdf" [disabled]="busy"
+                     (change)="onReplacementPicked(v, $event)">
+            </label>
+            <button type="button" class="btn btn-sm" [class.btn-outline-danger]="!v.removed" [class.btn-secondary]="v.removed"
+                    (click)="toggleRemoved(v)" [disabled]="busy">
+              {{ v.removed ? 'تراجع عن الحذف' : 'حذف' }}
+            </button>
+          </div>
+        </li>
+      </ol>
+
+      <!-- Newly picked PDFs: appended after the stored volumes, in this order -->
+      <ol *ngIf="newFiles.length" class="vol-list vol-list--new" aria-label="ملفات جديدة للرفع">
+        <li *ngFor="let r of newFiles; let i = index; let first = first; let last = last" class="vol" [class.is-failed]="r.state === 'failed'">
+          <span class="vol__num vol__num--new" aria-hidden="true">{{ keptVolumes.length + i + 1 }}</span>
+          <div class="vol__body">
+            <input class="form-control form-control-sm vol__label" [(ngModel)]="r.label" [ngModelOptions]="{ standalone: true }"
+                   [placeholder]="'الجزء ' + (keptVolumes.length + i + 1)" [disabled]="busy"
+                   [attr.aria-label]="'اسم الجزء الجديد ' + (i + 1)">
+            <span class="vol__file">
+              <i class="fas fa-file-pdf" aria-hidden="true"></i> {{ r.file.name }}
+              <span class="text-ink-600">({{ size(r.file.size) }})</span>
+            </span>
+            <ng-container *ngTemplateOutlet="uploadStatus; context: { $implicit: r }"></ng-container>
+          </div>
+          <div class="vol__actions">
+            <button type="button" class="btn btn-icon btn-sm btn-secondary" (click)="move(newFiles, i, -1)" [disabled]="busy || first"
+                    aria-label="تقديم الملف" title="تقديم"><i class="fas fa-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-icon btn-sm btn-secondary" (click)="move(newFiles, i, 1)" [disabled]="busy || last"
+                    aria-label="تأخير الملف" title="تأخير"><i class="fas fa-arrow-down" aria-hidden="true"></i></button>
+            <button *ngIf="r.state === 'failed'" type="button" class="btn btn-sm btn-primary" (click)="save()" [disabled]="busy">
+              إعادة المحاولة
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger" (click)="removeNewFile(r)" [disabled]="busy">إزالة</button>
+          </div>
+        </li>
+      </ol>
+
+      <div class="field mt-2">
+        <label for="ob-file" class="form-label">{{ volumes.length || newFiles.length ? 'إضافة أجزاء (ملفات PDF)' : 'اختر ملف PDF أو عدة ملفات' }}</label>
+        <input id="ob-file" type="file" class="form-control" accept="application/pdf,.pdf" multiple
+               (change)="onFilesPicked($event)" [disabled]="busy" [class.is-invalid]="fileErrors.length > 0"
+               [attr.aria-invalid]="fileErrors.length ? true : null" aria-describedby="ob-file-help ob-file-err">
+        <p id="ob-file-help" class="field-help">
+          PDF فقط، حتى {{ maxMb | num }} م.ب. للملف. يمكن اختيار عدة ملفات معاً: تُرتَّب حسب أسمائها (2 قبل 10).
+          تُرفع الملفات مباشرة إلى التخزين بعد حفظ البيانات، ملفاً بعد ملف.
         </p>
+        <div *ngIf="fileErrors.length" id="ob-file-err" class="field-error" role="alert">
+          <p *ngFor="let e of fileErrors" class="m-0"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> {{ e }}</p>
+        </div>
       </div>
 
-      <p *ngIf="file && !busy" class="chosen-file">
-        <i class="fas fa-file-pdf" aria-hidden="true"></i> {{ file.name }} <span class="text-ink-600">({{ fileSize }})</span>
-        <button type="button" class="btn btn-sm btn-link" (click)="clearFile(fileInput)">إزالة</button>
-      </p>
+      <div *ngIf="phase === 'syncing'" class="upload" aria-live="polite">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> جارٍ تطبيق ترتيب الأجزاء وأسمائها…
+      </div>
 
-      <div *ngIf="phase === 'uploading' || phase === 'confirming'" class="upload" aria-live="polite">
+      <p *ngIf="uploadError && !busy" class="field-error upload-error" role="alert">
+        <i class="fas fa-circle-exclamation" aria-hidden="true"></i> {{ uploadError }}
+        <span *ngIf="hasPendingFiles">اضغط «حفظ» لإعادة المحاولة؛ ما رُفع قبله محفوظ.</span>
+      </p>
+    </section>
+
+    <!-- Progress / error of one file (a new volume or a replacement) -->
+    <ng-template #uploadStatus let-r>
+      <div *ngIf="r.state === 'uploading' || r.state === 'confirming'" class="upload" aria-live="polite">
         <div class="upload__head">
-          <span>{{ phase === 'uploading' ? 'جارٍ رفع ' + (file?.name || 'الملف') + '…' : 'جارٍ التحقق من الملف…' }}</span>
-          <span class="tabular">{{ progress }}%</span>
+          <span>{{ r.state === 'uploading' ? 'جارٍ الرفع…' : 'جارٍ التحقق من الملف…' }}</span>
+          <span class="tabular">{{ r.progress }}%</span>
         </div>
-        <div class="progress" role="progressbar" aria-label="تقدّم رفع الملف" [attr.aria-valuenow]="progress"
+        <div class="progress" role="progressbar" [attr.aria-label]="'تقدّم رفع ' + r.file.name" [attr.aria-valuenow]="r.progress"
              aria-valuemin="0" aria-valuemax="100">
-          <div class="progress-bar" [class.progress-bar-striped]="phase === 'confirming'"
-               [class.progress-bar-animated]="phase === 'confirming'" [style.width.%]="progress"></div>
+          <div class="progress-bar" [class.progress-bar-striped]="r.state === 'confirming'"
+               [class.progress-bar-animated]="r.state === 'confirming'" [style.width.%]="r.progress"></div>
         </div>
-        <button *ngIf="phase === 'uploading'" type="button" class="btn btn-sm btn-outline-danger mt-2" (click)="cancelUpload()">
+        <button *ngIf="r.state === 'uploading'" type="button" class="btn btn-sm btn-outline-danger mt-2" (click)="cancelUpload()">
           إلغاء الرفع
         </button>
       </div>
-
-      <p *ngIf="uploadError" class="field-error upload-error" role="alert">
-        <i class="fas fa-circle-exclamation" aria-hidden="true"></i> {{ uploadError }}
-        <span *ngIf="file">اضغط «حفظ» لإعادة المحاولة.</span>
+      <p *ngIf="r.state === 'failed'" class="field-error m-0" role="alert">
+        <i class="fas fa-circle-exclamation" aria-hidden="true"></i> {{ r.error }}
       </p>
-    </section>
+      <span *ngIf="r.state === 'done'" class="vol__note vol__note--ok"><i class="fas fa-check" aria-hidden="true"></i> رُفع</span>
+    </ng-template>
 
     <!-- Sticky actions -->
     <div class="action-bar">
@@ -143,7 +216,7 @@
       <div class="action-bar__buttons">
         <button type="submit" class="btn btn-primary" [disabled]="busy">
           <span *ngIf="busy" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-          {{ phase === 'uploading' ? 'جارٍ الرفع…' : (isEditMode ? 'حفظ التغييرات' : 'حفظ الكتاب') }}
+          {{ phase === 'uploading' ? 'جارٍ الرفع…' : phase === 'syncing' ? 'جارٍ تحديث الأجزاء…' : (isEditMode ? 'حفظ التغييرات' : 'حفظ الكتاب') }}
         </button>
         <button type="button" class="btn btn-link" (click)="cancel()" [disabled]="busy">إلغاء</button>
       </div>

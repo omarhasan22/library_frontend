@@ -59,6 +59,28 @@
             </p>
           </div>
 
+          <ng-container *ngIf="volumes(book) as vols">
+          <section *ngIf="vols.length" class="surface surface-pad volumes" aria-labelledby="volumes-title">
+            <h2 id="volumes-title" class="section-title">أجزاء الكتاب <span class="text-ink-600">({{ vols.length | arCount:'volume' }})</span></h2>
+            <ol class="volumes__list">
+              <li *ngFor="let v of vols; trackBy: trackVolume" class="volumes__item">
+                <span class="volumes__name">
+                  <i class="fas fa-file-pdf" aria-hidden="true"></i>
+                  <span>{{ v.label }}</span>
+                </span>
+                <span class="volumes__meta text-ink-600">
+                  <span *ngIf="v.pages">{{ v.pages | arCount:'page' }}</span>
+                  <span *ngIf="v.pages && v.size" aria-hidden="true"> · </span>
+                  <span *ngIf="v.size">{{ v.size }}</span>
+                </span>
+                <a class="btn btn-sm btn-secondary" [routerLink]="['/online/books', book._id, 'read']" [queryParams]="{ v: v.n }">
+                  <i class="fas fa-book-open" aria-hidden="true"></i> اقرأ<span class="visually-hidden"> {{ v.label }}</span>
+                </a>
+              </li>
+            </ol>
+          </section>
+          </ng-container>
+
           <section *ngIf="details(book).length" class="surface surface-pad" aria-labelledby="details-title">
             <h2 id="details-title" class="section-title">بيانات الكتاب</h2>
             <dl class="details">
@@ -81,7 +103,7 @@
             </p>
             <div class="admin__buttons">
               <a class="btn btn-secondary" [routerLink]="['/online/books', book._id, 'edit']">
-                <i class="fas fa-pen" aria-hidden="true"></i> تعديل / استبدال الملف
+                <i class="fas fa-pen" aria-hidden="true"></i> تعديل / إدارة الملفات
               </a>
               <button type="button" class="btn btn-secondary" (click)="toggleVisibility(book)" [disabled]="busy">
                 <i class="fas" [class.fa-globe]="book.visibility === 'online_only'" [class.fa-lock]="book.visibility !== 'online_only'" aria-hidden="true"></i>

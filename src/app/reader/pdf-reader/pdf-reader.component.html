@@ -7,9 +7,20 @@
         <span class="reader__title">{{ bookTitle || 'الكتاب' }}</span>
       </a>
 
+      <!-- Volume picker: also while a volume is loading, so a wrong choice can be corrected at once -->
+      <label *ngIf="hasVolumes && state !== 'not-found'" class="reader__volume">
+        <span class="visually-hidden">الجزء</span>
+        <select class="form-select form-select-sm" [ngModel]="volume" (ngModelChange)="onVolumePicked($event)"
+                aria-label="اختر الجزء">
+          <option *ngFor="let v of volumeOptions" [ngValue]="v.n">{{ v.label }}</option>
+        </select>
+        <span class="reader__of">{{ volume }} من {{ volumeCount }}</span>
+      </label>
+
       <div *ngIf="state === 'ready'" class="reader__controls">
         <div class="reader__group" role="group" aria-label="الصفحات">
-          <button type="button" class="btn btn-icon btn-secondary" (click)="prev()" [disabled]="page <= 1" aria-label="الصفحة السابقة">
+          <button type="button" class="btn btn-icon btn-secondary" (click)="prev()" [disabled]="!canPrev"
+                  [attr.aria-label]="prevLabel" [title]="prevLabel">
             <i class="fas fa-angle-right" aria-hidden="true"></i>
           </button>
           <label class="reader__page">
@@ -18,7 +29,8 @@
                    [(ngModel)]="pageInput" (keydown.enter)="goTo(pageInput)" (blur)="goTo(pageInput)">
             <span class="reader__of">من {{ pageCount }}</span>
           </label>
-          <button type="button" class="btn btn-icon btn-secondary" (click)="next()" [disabled]="page >= pageCount" aria-label="الصفحة التالية">
+          <button type="button" class="btn btn-icon btn-secondary" (click)="next()" [disabled]="!canNext"
+                  [attr.aria-label]="nextLabel" [title]="nextLabel">
             <i class="fas fa-angle-left" aria-hidden="true"></i>
           </button>
         </div>
@@ -46,11 +58,19 @@
        tabindex="0" aria-label="صفحة الكتاب">
     <!-- dir="ltr": pdf.js positions every glyph itself; an inherited RTL direction would shift and reorder them. -->
     <canvas #canvas dir="ltr" class="reader__canvas" role="img" [attr.aria-label]="'الصفحة ' + page + ' من ' + pageCount"></canvas>
+
+    <!-- End of a volume: carry on into the next one -->
+    <div *ngIf="state === 'ready' && page >= pageCount && hasNextVolume" class="reader__next-volume">
+      <span>انتهى {{ volumeName }}.</span>
+      <button type="button" class="btn btn-primary" (click)="openVolume(volume + 1)">
+        {{ volumeOptions[volume]?.label || 'الجزء التالي' }} <i class="fas fa-angle-left" aria-hidden="true"></i>
+      </button>
+    </div>
   </div>
 
   <div *ngIf="state === 'loading'" class="reader__status" role="status">
     <span class="spinner-border" aria-hidden="true"></span>
-    <p>جارٍ فتح الكتاب…</p>
+    <p>{{ hasVolumes ? 'جارٍ فتح ' + volumeName + '…' : 'جارٍ فتح الكتاب…' }}</p>
   </div>
 
   <div *ngIf="state === 'not-found'" class="app-container page">
