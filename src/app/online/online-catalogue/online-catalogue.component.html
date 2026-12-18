@@ -34,9 +34,6 @@
                 (click)="setVisibility('public')"><i class="fas fa-globe" aria-hidden="true"></i> عام</button>
         <button type="button" [class.is-on]="query.vis === 'online_only'" [attr.aria-pressed]="query.vis === 'online_only'"
                 (click)="setVisibility('online_only')"><i class="fas fa-lock" aria-hidden="true"></i> للمكتبة الإلكترونية فقط</button>
-        <button *ngIf="isAdmin" type="button" [class.is-on]="query.vis === 'missing'" [attr.aria-pressed]="query.vis === 'missing'"
-                (click)="setVisibility('missing')" title="سجلات أُضيفت بلا ملف PDF بعد (تظهر للمشرفين فقط)">
-          <i class="fas fa-file-circle-question" aria-hidden="true"></i> بلا ملف بعد</button>
       </div>
       <div class="seg" role="group" aria-label="الترتيب">
         <button type="button" [class.is-on]="!query.sort" [attr.aria-pressed]="!query.sort" (click)="setSort('')">الافتراضي</button>

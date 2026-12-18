@@ -24,12 +24,12 @@ describe('OnlineLibraryService', () => {
     req.flush({ books: [] });
   });
 
-  // D12: the admin view of online-only records that have no PDF yet.
-  it('asks for documents=missing (and no visibility) for the no-PDF view', () => {
-    service.list({ visibility: 'public', missingDocuments: true }, 2, 24).subscribe();
+  // "All" (books with and without a PDF): no visibility, no documents filter.
+  it('lists every book for "all", with the page', () => {
+    service.list({ visibility: '' }, 2, 24).subscribe();
     const req = backend.expectOne(r => r.url === listUrl);
-    expect(req.request.params.get('documents')).toBe('missing');
     expect(req.request.params.has('visibility')).toBeFalse();
+    expect(req.request.params.has('documents')).toBeFalse();
     expect(req.request.params.get('page')).toBe('2');
     req.flush({ books: [] });
   });

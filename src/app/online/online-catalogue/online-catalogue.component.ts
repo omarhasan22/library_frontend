@@ -17,8 +17,7 @@ interface CatalogueQuery {
   category: string;
   subject: string;
   author: string;
-  /** 'missing' (admins only): online-only records still waiting for their PDF. */
-  vis: BookVisibility | 'missing' | '';
+  vis: BookVisibility | '';
   sort: '' | 'recent';
   page: number;
 }
@@ -33,12 +32,11 @@ const PAGE_SIZE = 24;
 const MAX_FILTER_IDS = 200;
 
 /**
- * /online/books — the online library's books: every book with a PDF (public and online-only, with a
- * badge), as covers. Search, filters (section, subject, author, visibility) and the page live in the URL:
+ * /online/books — the online library's books, as covers: every book with a PDF (public and online-only,
+ * with a badge) and the online-only records still waiting for their PDF ("no file yet" chip).
+ * Search, filters (section, subject, author, visibility) and the page live in the URL:
  *   /online/books?q=…&category=<id>&subject=<id>&author=<id>&vis=online_only&sort=recent&page=2
  * A subject filter also covers the subjects filed under it ("X" includes "X - Y"), like its folder.
- * Admins also get vis=missing: the online-only records that have no PDF yet (seeded titles waiting
- * for their files), to check the titles before the PDFs arrive.
  */
 @Component({
   selector: 'app-online-catalogue',
@@ -148,7 +146,7 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
 
   setSubject(value: any): void { this.navigate({ subject: value?._id || '' }); }
   setAuthor(value: any): void { this.navigate({ author: value?._id || '' }); }
-  setVisibility(vis: BookVisibility | 'missing' | ''): void { this.navigate({ vis }); }
+  setVisibility(vis: BookVisibility | ''): void { this.navigate({ vis }); }
   setSort(sort: '' | 'recent'): void { this.navigate({ sort }); }
   goToPage(page: number): void { this.navigate({ page }, false); }
 
@@ -175,8 +173,7 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
     return {
       q: query.q, categoryId: query.category, authorId: query.author,
       subjectId: subjectWithDescendants(this.subjects, query.subject).slice(0, MAX_FILTER_IDS).join(','),
-      visibility: query.vis === 'missing' ? '' as const : query.vis,
-      missingDocuments: query.vis === 'missing', sort: query.sort
+      visibility: query.vis, sort: query.sort
     };
   }
 
@@ -206,8 +203,8 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
       category: id('category'),
       subject: id('subject'),
       author: id('author'),
-      // 'missing' is an admin view; for anyone else the link falls back to every book.
-      vis: vis === 'public' || vis === 'online_only' || (vis === 'missing' && this.isAdmin) ? vis : '',
+      // Anything else (an old vis=missing link included) falls back to every book.
+      vis: vis === 'public' || vis === 'online_only' ? vis : '',
       sort: get('sort') === 'recent' ? 'recent' : '',
       page: Math.max(1, parseInt(get('page'), 10) || 1)
     };

@@ -84,7 +84,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.adminActions = this.mode.isOnline
       ? [
           { path: '/online/books/new', label: 'إضافة كتاب إلكتروني', hint: 'بياناته وملفات PDF', icon: 'fa-plus' },
-          { path: '/online/books', params: { vis: 'missing' }, label: 'بلا ملف بعد', hint: 'سجلات تنتظر ملف PDF', icon: 'fa-file-circle-question' },
           { path: '/online/books', params: { vis: 'online_only' }, label: 'للمكتبة الإلكترونية فقط', hint: 'الكتب غير الظاهرة في الفهرس العام', icon: 'fa-lock' }
         ]
       : [

@@ -16,8 +16,6 @@ export interface OnlineListArgs {
   authorId?: string;
   visibility?: BookVisibility | '';
   sort?: '' | 'recent';
-  /** Admins only: the online-only records that have no PDF yet (not in the online library itself). */
-  missingDocuments?: boolean;
 }
 
 export interface DocumentLink {
@@ -52,7 +50,10 @@ export class OnlineLibraryService {
 
   constructor(private http: HttpClient) {}
 
-  /** Books with a document (public and online_only). Filters map onto the API's "advanced" rows. */
+  /**
+   * The online library: books with a document (public and online_only) and online_only records still
+   * waiting for their PDF. Filters map onto the API's "advanced" rows.
+   */
   list(args: OnlineListArgs, page: number, limit: number): Observable<BookPage> {
     const rows: { field: string; value: string }[] = [];
     if (args.q?.trim()) rows.push({ field: 'all', value: args.q.trim() });
@@ -62,8 +63,7 @@ export class OnlineLibraryService {
 
     let params = new HttpParams().set('page', page).set('limit', limit);
     if (rows.length) params = params.set('query', 'advanced').set('searchTerm', JSON.stringify(rows));
-    if (args.missingDocuments) params = params.set('documents', 'missing');
-    else if (args.visibility) params = params.set('visibility', args.visibility);
+    if (args.visibility) params = params.set('visibility', args.visibility);
     if (args.sort === 'recent') params = params.set('sort', 'recent');
     return this.http.get<BookPage>(`${this.api}/online/books`, { params });
   }
