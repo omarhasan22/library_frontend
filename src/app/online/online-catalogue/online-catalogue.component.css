@@ -31,3 +31,5 @@
 .shelf__badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .shelf__volumes { font-size: var(--fs-xs, .75rem); }
 .shelf__author { font-size: var(--fs-sm); color: var(--ink-600); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+/* Admin view (vis=missing): an online-only record whose PDF has not been attached yet. */
+.shelf__nofile { font-size: var(--fs-xs, .75rem); border-color: var(--warning-100); background: var(--warning-50); color: var(--warning-700); }

@@ -14,7 +14,8 @@ interface CatalogueQuery {
   category: string;
   subject: string;
   author: string;
-  vis: BookVisibility | '';
+  /** 'missing' (admins only): online-only records still waiting for their PDF. */
+  vis: BookVisibility | 'missing' | '';
   sort: '' | 'recent';
   page: number;
 }
@@ -30,6 +31,8 @@ const PAGE_SIZE = 24;
  * /online — the online library's catalogue: every book with a PDF (public and online-only, with a
  * badge), as covers. Search, filters (section, subject, author, visibility) and the page live in the URL:
  *   /online?q=…&category=<id>&subject=<id>&author=<id>&vis=online_only&sort=recent&page=2
+ * Admins also get vis=missing: the online-only records that have no PDF yet (seeded titles waiting
+ * for their files), to check the titles before the PDFs arrive.
  */
 @Component({
   selector: 'app-online-catalogue',
@@ -107,10 +110,7 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
         this.searchText = query.q;
         this.syncPickers();
         this.state = { kind: 'loading' };
-        return this.online.list({
-          q: query.q, categoryId: query.category, subjectId: query.subject, authorId: query.author,
-          visibility: query.vis, sort: query.sort
-        }, query.page, PAGE_SIZE).pipe(
+        return this.online.list(this.listArgs(query), query.page, PAGE_SIZE).pipe(
           map(res => ({ kind: 'ok', books: res.books || [], total: res.filteredCount || 0 } as State)),
           catchError(() => of({ kind: 'error' } as State))
         );
@@ -142,7 +142,7 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
 
   setSubject(value: any): void { this.navigate({ subject: value?._id || '' }); }
   setAuthor(value: any): void { this.navigate({ author: value?._id || '' }); }
-  setVisibility(vis: BookVisibility | ''): void { this.navigate({ vis }); }
+  setVisibility(vis: BookVisibility | 'missing' | ''): void { this.navigate({ vis }); }
   setSort(sort: '' | 'recent'): void { this.navigate({ sort }); }
   goToPage(page: number): void { this.navigate({ page }, false); }
 
@@ -153,10 +153,7 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
 
   retry(): void {
     this.state = { kind: 'loading' };
-    this.online.list({
-      q: this.query.q, categoryId: this.query.category, subjectId: this.query.subject, authorId: this.query.author,
-      visibility: this.query.vis, sort: this.query.sort
-    }, this.query.page, PAGE_SIZE).subscribe({
+    this.online.list(this.listArgs(this.query), this.query.page, PAGE_SIZE).subscribe({
       next: res => (this.state = { kind: 'ok', books: res.books || [], total: res.filteredCount || 0 }),
       error: () => (this.state = { kind: 'error' })
     });
@@ -167,6 +164,14 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
   }
 
   trackById = (_: number, book: Book) => book._id;
+
+  private listArgs(query: CatalogueQuery) {
+    return {
+      q: query.q, categoryId: query.category, subjectId: query.subject, authorId: query.author,
+      visibility: query.vis === 'missing' ? '' as const : query.vis,
+      missingDocuments: query.vis === 'missing', sort: query.sort
+    };
+  }
 
   private navigate(changes: Partial<CatalogueQuery>, resetPage = true): void {
     const next = { ...this.query, ...changes, page: resetPage ? 1 : (changes.page ?? this.query.page) };
@@ -194,7 +199,8 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
       category: id('category'),
       subject: id('subject'),
       author: id('author'),
-      vis: vis === 'public' || vis === 'online_only' ? vis : '',
+      // 'missing' is an admin view; for anyone else the link falls back to every book.
+      vis: vis === 'public' || vis === 'online_only' || (vis === 'missing' && this.isAdmin) ? vis : '',
       sort: get('sort') === 'recent' ? 'recent' : '',
       page: Math.max(1, parseInt(get('page'), 10) || 1)
     };

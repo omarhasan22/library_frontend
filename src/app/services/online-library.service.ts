@@ -16,6 +16,8 @@ export interface OnlineListArgs {
   authorId?: string;
   visibility?: BookVisibility | '';
   sort?: '' | 'recent';
+  /** Admins only: the online-only records that have no PDF yet (not in the online library itself). */
+  missingDocuments?: boolean;
 }
 
 export interface DocumentLink {
@@ -60,7 +62,8 @@ export class OnlineLibraryService {
 
     let params = new HttpParams().set('page', page).set('limit', limit);
     if (rows.length) params = params.set('query', 'advanced').set('searchTerm', JSON.stringify(rows));
-    if (args.visibility) params = params.set('visibility', args.visibility);
+    if (args.missingDocuments) params = params.set('documents', 'missing');
+    else if (args.visibility) params = params.set('visibility', args.visibility);
     if (args.sort === 'recent') params = params.set('sort', 'recent');
     return this.http.get<BookPage>(`${this.api}/online/books`, { params });
   }
