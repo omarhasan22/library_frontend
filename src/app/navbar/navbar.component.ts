@@ -8,6 +8,9 @@ import { environment } from 'src/environments/environment';
 
 interface NavLink { path: string; label: string; icon: string; }
 
+/** Online links are active on their own page only, whatever its filters (?category=…). */
+const ONLINE_ACTIVE = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' } as const;
+
 const USERS_LINK = '/admin/users';
 
 /**
@@ -66,6 +69,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
    * recreate the routerLinkActive links on every change detection, which never settles.
    */
   onlineLinks: NavLink[] = [];
+  readonly onlineActive = ONLINE_ACTIVE;
 
   private subs = new Subscription();
 
@@ -92,7 +96,9 @@ export class NavbarComponent implements OnInit, OnDestroy {
       this.adminLinks = NavbarComponent.ALL_ADMIN_LINKS
         .filter(link => link.path !== USERS_LINK || this.isSuperadmin);
       this.onlineLinks = [
-        { path: '/online', label: 'الفهرس', icon: 'fa-tablet-screen-button' },
+        { path: '/online', label: 'الرئيسية', icon: 'fa-house' },
+        { path: '/online/books', label: 'الكتب', icon: 'fa-book' },
+        { path: '/online/categories', label: 'الأقسام', icon: 'fa-layer-group' },
         ...(this.isAdmin ? [{ path: '/online/books/new', label: 'إضافة كتاب إلكتروني', icon: 'fa-plus' }] : [])
       ];
     }));
@@ -127,7 +133,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   search(event: Event): void {
     event.preventDefault();
     const q = this.query.trim();
-    this.router.navigate([this.isOnlineMode ? '/online' : '/books'], q ? { queryParams: { q } } : {});
+    this.router.navigate([this.isOnlineMode ? '/online/books' : '/books'], q ? { queryParams: { q } } : {});
     this.query = '';
   }
 
@@ -169,8 +175,8 @@ export class NavbarComponent implements OnInit, OnDestroy {
   private updateForUrl(url: string): void {
     const path = url.split(/[?#]/)[0];
     this.isOnlineMode = path === '/online' || path.startsWith('/online/');
-    // The home page, the book list and the online catalogue have their own large search box.
-    this.showSearch = path !== '/' && path !== '/books' && path !== '/online';
+    // Both home pages and both book lists have their own large search box.
+    this.showSearch = !['/', '/books', '/online', '/online/books'].includes(path);
     this.isAdminRoute = NavbarComponent.ALL_ADMIN_LINKS.some(link => path === link.path || path.startsWith(link.path + '/'))
       || path.startsWith('/edit-book/');
   }

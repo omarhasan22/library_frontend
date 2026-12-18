@@ -116,6 +116,79 @@ export class TaxonomyService {
   }
 }
 
+/** A subject with the subjects filed under it (the online library's third level, and deeper). */
+export interface SubjectNode extends TaxSubject {
+  /** The title without its parent's prefix: "الطيبة" for "علم القراءات - الطيبة" (the full title at the top). */
+  shortTitle: string;
+  children: SubjectNode[];
+  /** Books in this subject and every subject under it (when the API provides counts). */
+  totalCount?: number;
+}
+
+/** Separator between a subject and its own subject in a combined title (seeding decision D2). */
+const LEVEL_SEPARATOR = ' - ';
+
+/**
+ * Nests one category's subjects: "X - Y" goes under "X" when X is also a subject of that category, so
+ * the online library reads like its folders (category → subcategory → sub-subcategory). A title with
+ * " - " whose prefix is not a subject there stays at the top. Order: most books first, then by title.
+ */
+export function subjectTree(subjects: TaxSubject[]): SubjectNode[] {
+  const byTitle = new Map<string, SubjectNode>();
+  for (const s of subjects) {
+    const title = s.title.trim();
+    if (!byTitle.has(title)) byTitle.set(title, { ...s, shortTitle: s.title, children: [] });
+  }
+  const roots: SubjectNode[] = [];
+  for (const [title, node] of byTitle) {
+    const parentTitle = longestParentTitle(title, byTitle);
+    if (parentTitle) {
+      node.shortTitle = title.slice(parentTitle.length + LEVEL_SEPARATOR.length).trim() || title;
+      byTitle.get(parentTitle)!.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+  const total = (n: SubjectNode): number | undefined => {
+    const own = n.booksCount;
+    const sub = n.children.map(total);
+    n.totalCount = own === undefined ? undefined : own + sub.reduce<number>((a, b) => a + (b ?? 0), 0);
+    return n.totalCount;
+  };
+  const sort = (list: SubjectNode[]) => {
+    list.sort((a, b) => (b.totalCount ?? 0) - (a.totalCount ?? 0) || a.shortTitle.localeCompare(b.shortTitle, 'ar'));
+    list.forEach(n => sort(n.children));
+  };
+  roots.forEach(total);
+  sort(roots);
+  return roots;
+}
+
+/** The longest "X" such that title is "X - …" and X is another subject in the same list. */
+function longestParentTitle(title: string, byTitle: Map<string, unknown>): string | null {
+  for (let i = title.lastIndexOf(LEVEL_SEPARATOR); i > 0; i = title.lastIndexOf(LEVEL_SEPARATOR, i - 1)) {
+    const prefix = title.slice(0, i).trim();
+    if (prefix && prefix !== title && byTitle.has(prefix)) return prefix;
+  }
+  return null;
+}
+
+/** A node's id and the ids of every subject under it, for "books in this subcategory and below". */
+export function subjectIdsUnder(node: SubjectNode): string[] {
+  return [node._id, ...node.children.flatMap(subjectIdsUnder)];
+}
+
+/**
+ * A subject and every subject filed under it by title ("X" → "X - Y", "X - Y - Z"), across the whole
+ * tree: used when a list is filtered by a subcategory, so its own subcategories' books are included.
+ */
+export function subjectWithDescendants(all: TaxSubject[], subjectId: string): string[] {
+  const subject = all.find(s => s._id === subjectId);
+  if (!subject) return subjectId ? [subjectId] : [];
+  const prefix = subject.title.trim() + LEVEL_SEPARATOR;
+  return [subject._id, ...all.filter(s => s._id !== subject._id && s.title.trim().startsWith(prefix)).map(s => s._id)];
+}
+
 /** Fallback used by pages that must render even when taxonomy fails to load. */
 export const EMPTY_TAXONOMY: Taxonomy = { categories: [], subjects: [], hasCounts: false };
 export const taxonomyOrEmpty = (source: Observable<Taxonomy>) => source.pipe(catchError(() => of(EMPTY_TAXONOMY)));

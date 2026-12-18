@@ -214,7 +214,7 @@ export class OnlineBookFormComponent implements OnInit, OnDestroy, HasUnsavedCha
       error: err => {
         this.loadingBook = false;
         this.toast.apiError(err, err?.status === 404 ? 'لم نجد هذا الكتاب.' : 'تعذّر تحميل الكتاب.');
-        this.router.navigate(['/online']);
+        this.router.navigate(['/online/books']);
       }
     });
   }
@@ -449,7 +449,7 @@ export class OnlineBookFormComponent implements OnInit, OnDestroy, HasUnsavedCha
   }
 
   cancel(): void {
-    this.router.navigate(this.bookId ? ['/online/books', this.bookId] : ['/online']);
+    this.router.navigate(this.bookId ? ['/online/books', this.bookId] : ['/online/books']);
   }
 
   private finish(book: Book, message: string): void {

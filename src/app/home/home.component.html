@@ -3,28 +3,34 @@
   <div class="hero__pattern" aria-hidden="true"></div>
   <div class="app-container hero__inner">
     <p class="hero__eyebrow">وقف مركز المصطفى · لخدمة القرآن الكريم وعلوم الشريعة</p>
-    <h1 id="hero-title" class="hero__title">مكتبة مركز المصطفى</h1>
-    <p class="hero__lead">
+    <h1 id="hero-title" class="hero__title">{{ mode.isOnline ? 'المكتبة الإلكترونية' : 'مكتبة مركز المصطفى' }}</h1>
+    <p *ngIf="!mode.isOnline" class="hero__lead">
       ابحث في
       <ng-container *ngIf="stats.state === 'ok'; else booksWord">{{ stats.data.totalBooks | arCount:'book' }}</ng-container>
       <ng-template #booksWord>كتب المكتبة</ng-template>،
       واعرف موقع كل كتاب على الرفوف.
     </p>
+    <p *ngIf="mode.isOnline" class="hero__lead">
+      اقرأ
+      <ng-container *ngIf="stats.state === 'ok' && stats.data.totalBooks; else onlineBooksWord">{{ stats.data.totalBooks | arCount:'book' }}</ng-container>
+      <ng-template #onlineBooksWord>كتب المكتبة الإلكترونية</ng-template>
+      في المتصفح، مرتّبةً في أقسامها ومواضيعها.
+    </p>
 
     <form class="hero-search" role="search" (submit)="search($event)">
-      <label for="home-q" class="visually-hidden">ابحث في كتب المكتبة</label>
+      <label for="home-q" class="visually-hidden">{{ mode.isOnline ? 'ابحث في المكتبة الإلكترونية' : 'ابحث في كتب المكتبة' }}</label>
       <i class="fas fa-magnifying-glass hero-search__icon" aria-hidden="true"></i>
       <input id="home-q" name="q" type="search" class="hero-search__input" [(ngModel)]="query" autocomplete="off"
-             placeholder="عنوان كتاب، اسم مؤلف، محقق، أو ناشر…">
+             [placeholder]="mode.isOnline ? 'عنوان كتاب، اسم مؤلف، أو ناشر…' : 'عنوان كتاب، اسم مؤلف، محقق، أو ناشر…'">
       <button type="submit" class="btn btn-light hero-search__btn">بحث</button>
     </form>
 
     <div class="hero__suggest" *ngIf="suggestions.length">
       <span class="hero__suggest-label">تصفّح:</span>
-      <a *ngFor="let c of suggestions" class="hero-chip" routerLink="/books" [queryParams]="{ category: c._id }">
+      <a *ngFor="let c of suggestions" class="hero-chip" [routerLink]="c.link" [queryParams]="c.params">
         {{ splitTitle(c.title).name }}
       </a>
-      <a class="hero-chip hero-chip--ghost" routerLink="/categories">كل الأقسام <i class="fas fa-angle-left" aria-hidden="true"></i></a>
+      <a class="hero-chip hero-chip--ghost" [routerLink]="mode.categories">كل الأقسام <i class="fas fa-angle-left" aria-hidden="true"></i></a>
     </div>
 
     <dl class="hero-stats">
@@ -36,9 +42,13 @@
         <dt>قسم</dt>
         <dd>{{ categoryCount !== null ? (categoryCount | num) : '—' }}</dd>
       </div>
-      <div class="hero-stats__item">
+      <div *ngIf="!mode.isOnline" class="hero-stats__item">
         <dt>مؤلف ومحقق</dt>
         <dd>{{ stats.state === 'ok' ? (stats.data.totalAuthors | num) : '—' }}</dd>
+      </div>
+      <div *ngIf="mode.isOnline" class="hero-stats__item">
+        <dt>موضوع</dt>
+        <dd>{{ subjectCount !== null ? (subjectCount | num) : '—' }}</dd>
       </div>
     </dl>
   </div>
@@ -46,7 +56,7 @@
 
 <!-- Admin quick actions -->
 <section *ngIf="isAdmin" class="app-container admin-strip" aria-label="أدوات الإدارة">
-  <a *ngFor="let a of adminActions" class="admin-action surface" [routerLink]="a.path">
+  <a *ngFor="let a of adminActions" class="admin-action surface" [routerLink]="a.path" [queryParams]="a.params">
     <span class="admin-action__icon" aria-hidden="true"><i class="fas" [ngClass]="a.icon"></i></span>
     <span class="admin-action__text">
       <strong>{{ a.label }}</strong>
@@ -57,8 +67,8 @@
 
 <div class="app-container home-sections">
 
-  <!-- 2. Library map -->
-  <section class="home-section" aria-labelledby="map-title">
+  <!-- 2. Library map (the physical library only: online books have no shelf) -->
+  <section *ngIf="!mode.isOnline" class="home-section" aria-labelledby="map-title">
     <header class="home-section__head">
       <div>
         <h2 id="map-title" class="home-section__title">مخطط المكتبة</h2>
@@ -97,25 +107,31 @@
   <section class="home-section" aria-labelledby="cats-title">
     <header class="home-section__head">
       <div>
-        <h2 id="cats-title" class="home-section__title">أقسام المكتبة</h2>
-        <p class="home-section__sub">الكتب مرتّبة في أقسام، ولكل قسم مواضيعه.</p>
+        <h2 id="cats-title" class="home-section__title">{{ mode.isOnline ? 'أقسام المكتبة الإلكترونية' : 'أقسام المكتبة' }}</h2>
+        <p class="home-section__sub">
+          الكتب مرتّبة في أقسام، ولكل قسم مواضيعه.<ng-container *ngIf="mode.isOnline"> افتح القسم لتتصفّح مواضيعه وما تحتها.</ng-container>
+        </p>
       </div>
-      <a class="btn btn-secondary btn-sm" routerLink="/categories">كل الأقسام والمواضيع <i class="fas fa-angle-left" aria-hidden="true"></i></a>
+      <a class="btn btn-secondary btn-sm" [routerLink]="mode.categories">كل الأقسام والمواضيع <i class="fas fa-angle-left" aria-hidden="true"></i></a>
     </header>
 
     <app-skeleton *ngIf="categories.state === 'loading'" variant="cards" [count]="6" label="جارٍ تحميل الأقسام…"></app-skeleton>
     <app-empty-state *ngIf="categories.state === 'error'" kind="error" [compact]="true" title="تعذّر تحميل الأقسام"
                      (retry)="loadCategories()"></app-empty-state>
 
-    <ul *ngIf="categories.state === 'ok'" class="cat-grid">
+    <app-empty-state *ngIf="categories.state === 'ok' && !categories.data.length" [compact]="true"
+                     [title]="mode.isOnline ? 'لا كتب في المكتبة الإلكترونية بعد' : 'لا كتب في الأقسام بعد'"
+                     message="تظهر الأقسام هنا حين تُضاف إليها الكتب."></app-empty-state>
+
+    <ul *ngIf="categories.state === 'ok' && categories.data.length" class="cat-grid">
       <li *ngFor="let c of categories.data; trackBy: trackById">
-        <a class="cat-tile surface" routerLink="/books" [queryParams]="{ category: c._id }">
+        <a class="cat-tile surface" [routerLink]="c.link" [queryParams]="c.params">
           <span class="cat-tile__eyebrow" *ngIf="splitTitle(c.title).eyebrow">{{ splitTitle(c.title).eyebrow }}</span>
           <span class="cat-tile__name">{{ splitTitle(c.title).name }}</span>
           <span class="cat-tile__counts">
-            <ng-container *ngIf="c.booksCount !== undefined">{{ c.booksCount | arCount:'book' }} · </ng-container>{{ c.subjects.length | arCount:'subject' }}
+            <ng-container *ngIf="c.booksCount !== undefined">{{ c.booksCount | arCount:'book' }} · </ng-container>{{ c.subjectsShown | arCount:'subject' }}
           </span>
-          <span class="cat-tile__subjects" *ngIf="topSubjects(c)">{{ topSubjects(c) }}</span>
+          <span class="cat-tile__subjects" *ngIf="c.topSubjects">{{ c.topSubjects }}</span>
         </a>
       </li>
     </ul>
@@ -126,7 +142,8 @@
     <section class="home-section" aria-labelledby="recent-title">
       <header class="home-section__head">
         <h2 id="recent-title" class="home-section__title">أُضيف حديثاً</h2>
-        <a class="btn btn-link btn-sm" routerLink="/books" [queryParams]="{ sort: 'recent', dir: 'desc' }">
+        <a class="btn btn-link btn-sm" [routerLink]="mode.books"
+           [queryParams]="mode.isOnline ? { sort: 'recent' } : { sort: 'recent', dir: 'desc' }">
           عرض الكل <i class="fas fa-angle-left" aria-hidden="true"></i>
         </a>
       </header>
@@ -139,12 +156,12 @@
         <ol *ngIf="recent.state === 'ok' && recent.data.length" class="recent-list">
           <li *ngFor="let b of recent.data; trackBy: trackById" class="recent-item">
             <div class="recent-item__text">
-              <a class="recent-item__title" [routerLink]="['/books', b._id]" (click)="rememberBook(b._id)">{{ b.title }}</a>
+              <a class="recent-item__title" [routerLink]="mode.bookLink(b._id)" (click)="rememberBook(b._id)">{{ b.title }}</a>
               <span class="recent-item__meta">
                 {{ names(b.authors) || 'مؤلف غير محدد' }}<ng-container *ngIf="b.category?.title"> · {{ b.category?.title }}</ng-container>
               </span>
             </div>
-            <app-location-badge [address]="b.address" variant="code"></app-location-badge>
+            <app-location-badge *ngIf="!mode.isOnline" [address]="b.address" variant="code"></app-location-badge>
           </li>
         </ol>
       </div>
@@ -155,7 +172,32 @@
       <header class="home-section__head">
         <h2 id="howto-title" class="home-section__title">كيف تجد كتاباً؟</h2>
       </header>
-      <ol class="steps surface">
+      <!-- Online library: no shelves, so the guide is about finding and reading -->
+      <ol *ngIf="mode.isOnline" class="steps surface">
+        <li class="step">
+          <span class="step__num" aria-hidden="true">1</span>
+          <div>
+            <h3 class="step__title">ابحث عنه أو تصفّح الأقسام</h3>
+            <p class="step__text">اكتب جزءاً من العنوان أو اسم المؤلف، أو افتح قسماً ثم موضوعاً حتى تصل إلى كتبه.</p>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step__num" aria-hidden="true">2</span>
+          <div>
+            <h3 class="step__title">افتح صفحة الكتاب</h3>
+            <p class="step__text">تجد فيها بيانات الكتاب، وأجزاءه إن كان في أكثر من جزء.</p>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step__num" aria-hidden="true">3</span>
+          <div>
+            <h3 class="step__title">اقرأه في المتصفح</h3>
+            <p class="step__text">اضغط «اقرأ الكتاب» ليُفتح في الصفحة مباشرة، دون تنزيل أي برنامج.</p>
+          </div>
+        </li>
+      </ol>
+
+      <ol *ngIf="!mode.isOnline" class="steps surface">
         <li class="step">
           <span class="step__num" aria-hidden="true">1</span>
           <div>

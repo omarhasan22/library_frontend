@@ -1,8 +1,12 @@
 <div class="app-container page">
-  <app-page-header title="أقسام المكتبة" [crumbs]="[{ label: 'الرئيسية', link: '/' }, { label: 'الأقسام' }]">
+  <app-page-header [title]="mode.isOnline ? 'أقسام المكتبة الإلكترونية' : 'أقسام المكتبة'"
+                   [crumbs]="mode.isOnline
+                     ? [{ label: 'المكتبة الإلكترونية', link: mode.home }, { label: 'الأقسام' }]
+                     : [{ label: 'الرئيسية', link: mode.home }, { label: 'الأقسام' }]">
     <p subtitle *ngIf="state === 'ok'" class="text-ink-600">
       {{ view.length | arCount:'category' }}<ng-container *ngIf="hasCounts && !search"> تضم {{ totalBooks | arCount:'book' }}</ng-container>.
-      افتح القسم لترى مواضيعه، أو اختر موضوعاً لعرض كتبه.
+      افتح القسم لترى مواضيعه<ng-container *ngIf="mode.isOnline">، وافتح الموضوع ذا السهم لترى ما تحته</ng-container>،
+      أو اختر موضوعاً لعرض كتبه.
     </p>
   </app-page-header>
 
@@ -25,13 +29,14 @@
     <p class="visually-hidden" aria-live="polite">{{ search ? (view.length | arCount:'result') : '' }}</p>
 
     <div *ngIf="!view.length" class="surface">
-      <app-empty-state kind="no-results" title="لا توجد أقسام أو مواضيع مطابقة" [message]="'لم نجد «' + search + '». جرّب كلمة أقصر.'">
+      <app-empty-state *ngIf="search" kind="no-results" title="لا توجد أقسام أو مواضيع مطابقة" [message]="'لم نجد «' + search + '». جرّب كلمة أقصر.'">
         <button type="button" class="btn btn-primary" (click)="clearSearch()">مسح البحث</button>
       </app-empty-state>
+      <app-empty-state *ngIf="!search" title="لا أقسام بعد" [compact]="true"></app-empty-state>
     </div>
 
     <ul class="cat-list" *ngIf="view.length">
-      <li *ngFor="let c of view; trackBy: trackById" class="cat surface" [class.is-open]="open.has(c._id)">
+      <li *ngFor="let c of view; trackBy: trackById" class="cat surface" [class.is-open]="open.has(c._id)" [id]="'cat-row-' + c._id">
         <div class="cat__head">
           <button type="button" class="cat__toggle" [attr.aria-expanded]="open.has(c._id)" [attr.aria-controls]="'cat-' + c._id"
                   (click)="toggle(c._id)">
@@ -40,30 +45,52 @@
               <ng-container *ngFor="let p of parts(c.title)"><mark *ngIf="p.hit">{{ p.text }}</mark><ng-container *ngIf="!p.hit">{{ p.text }}</ng-container></ng-container>
             </span>
             <span class="cat__meta">
-              <ng-container *ngIf="c.booksCount !== undefined">{{ c.booksCount | arCount:'book' }} · </ng-container>{{ c.subjects.length | arCount:'subject' }}
+              <ng-container *ngIf="c.booksCount !== undefined">{{ c.booksCount | arCount:'book' }} · </ng-container>{{ c.nodes.length | arCount:'subject' }}
             </span>
           </button>
-          <a class="btn btn-sm btn-outline-primary cat__all" routerLink="/books" [queryParams]="{ category: c._id }"
+          <a class="btn btn-sm btn-outline-primary cat__all" [routerLink]="mode.books" [queryParams]="booksParams(c._id)"
              [attr.aria-label]="'عرض كتب ' + c.title">
             عرض الكتب
           </a>
         </div>
 
         <div [id]="'cat-' + c._id" class="cat__body" [hidden]="!open.has(c._id)">
-          <p *ngIf="!c.shownSubjects.length" class="cat__empty">لا مواضيع مسجّلة في هذا القسم.</p>
-          <ul *ngIf="c.shownSubjects.length" class="subjects">
-            <li *ngFor="let s of c.shownSubjects; trackBy: trackById">
-              <a class="subject" routerLink="/books" [queryParams]="{ category: c._id, subject: s._id }"
-                 [class.is-empty]="s.booksCount === 0">
-                <span class="subject__title">
-                  <ng-container *ngFor="let p of parts(s.title)"><mark *ngIf="p.hit">{{ p.text }}</mark><ng-container *ngIf="!p.hit">{{ p.text }}</ng-container></ng-container>
-                </span>
-                <span *ngIf="s.booksCount !== undefined" class="subject__count">{{ s.booksCount | num }}</span>
-              </a>
-            </li>
-          </ul>
+          <p *ngIf="!c.shownNodes.length" class="cat__empty">لا مواضيع مسجّلة في هذا القسم.</p>
+          <ng-container *ngIf="c.shownNodes.length">
+            <ng-container *ngTemplateOutlet="subjectList; context: { $implicit: c.shownNodes, category: c, nested: false }"></ng-container>
+          </ng-container>
         </div>
       </li>
     </ul>
   </div>
 </div>
+
+<!-- A list of subjects; a subject with its own subjects opens them underneath (online library). -->
+<ng-template #subjectList let-nodes let-c="category" let-nested="nested">
+  <ul class="subjects" [class.subjects--nested]="nested">
+    <li *ngFor="let s of nodes; trackBy: trackById" [class.has-children]="s.children.length"
+        [class.is-expanded]="s.children.length && openNodes.has(nodeKey(c._id, s))">
+      <div class="subject-row">
+        <a class="subject" [routerLink]="mode.books" [queryParams]="booksParams(c._id, s._id)"
+           [class.is-empty]="s.totalCount === 0" [attr.title]="s.shortTitle !== s.title ? s.title : null">
+          <span class="subject__title">
+            <ng-container *ngFor="let p of parts(s.shortTitle)"><mark *ngIf="p.hit">{{ p.text }}</mark><ng-container *ngIf="!p.hit">{{ p.text }}</ng-container></ng-container>
+          </span>
+          <span *ngIf="s.totalCount !== undefined" class="subject__count">{{ s.totalCount | num }}</span>
+        </a>
+        <button *ngIf="s.children.length" type="button" class="subject__toggle"
+                [attr.aria-expanded]="openNodes.has(nodeKey(c._id, s))" [attr.aria-controls]="'sub-' + c._id + '-' + s._id"
+                [attr.aria-label]="'المواضيع داخل ' + s.shortTitle + ' (' + s.children.length + ')'"
+                [title]="s.children.length | arCount:'subject'" (click)="toggleNode(c._id, s)">
+          <i class="fas fa-folder-tree" aria-hidden="true"></i>
+          <span>{{ s.children.length | num }}</span>
+          <i class="fas fa-chevron-down subject__chev" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div *ngIf="s.children.length" [id]="'sub-' + c._id + '-' + s._id" class="subject__children"
+           [hidden]="!openNodes.has(nodeKey(c._id, s))">
+        <ng-container *ngTemplateOutlet="subjectList; context: { $implicit: s.children, category: c, nested: true }"></ng-container>
+      </div>
+    </li>
+  </ul>
+</ng-template>

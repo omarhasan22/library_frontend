@@ -77,7 +77,7 @@
     <div class="surface">
       <app-empty-state kind="no-results" icon="fa-file-pdf" title="لا يوجد ملف لهذا الكتاب"
                        message="ربما حُذف الكتاب أو ملفه، أو لا تملك صلاحية قراءته.">
-        <a class="btn btn-primary" [routerLink]="isOnline ? '/online' : '/books'">العودة إلى الكتب</a>
+        <a class="btn btn-primary" [routerLink]="isOnline ? '/online/books' : '/books'">العودة إلى الكتب</a>
       </app-empty-state>
     </div>
   </div>

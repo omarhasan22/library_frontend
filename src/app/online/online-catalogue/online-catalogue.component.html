@@ -1,5 +1,5 @@
 <div class="app-container page">
-  <app-page-header title="المكتبة الإلكترونية"
+  <app-page-header title="كتب المكتبة الإلكترونية" [crumbs]="crumbs"
                    subtitle="الكتب المتاحة للقراءة في المتصفح. ابحث بالعنوان أو المؤلف، أو صفِّ حسب القسم والموضوع.">
     <a actions *ngIf="isAdmin" class="btn btn-primary" routerLink="/online/books/new">
       <i class="fas fa-plus" aria-hidden="true"></i> إضافة كتاب إلكتروني

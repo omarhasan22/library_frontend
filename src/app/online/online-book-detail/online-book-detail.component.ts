@@ -68,7 +68,7 @@ export class OnlineBookDetailComponent implements OnInit, OnDestroy {
 
   crumbs(book: Book): Crumb[] {
     const crumbs: Crumb[] = [{ label: 'المكتبة الإلكترونية', link: '/online' }];
-    if (book.category?._id) crumbs.push({ label: book.category.title || 'القسم', link: '/online', queryParams: { category: book.category._id } });
+    if (book.category?._id) crumbs.push({ label: book.category.title || 'القسم', link: '/online/books', queryParams: { category: book.category._id } });
     crumbs.push({ label: book.title || 'كتاب' });
     return crumbs;
   }
@@ -153,7 +153,7 @@ export class OnlineBookDetailComponent implements OnInit, OnDestroy {
     this.online.delete(book._id).subscribe({
       next: () => {
         this.toast.success(`تم حذف «${book.title}»`);
-        this.router.navigate(['/online']);
+        this.router.navigate(['/online/books']);
       },
       error: err => {
         this.busy = false;

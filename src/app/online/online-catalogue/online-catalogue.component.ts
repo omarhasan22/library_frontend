@@ -1,13 +1,16 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { Subscription, of } from 'rxjs';
+import { Subscription, combineLatest, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { Book, BookVisibility, volumeCount } from '../../models/book.model';
 import { BookService } from '../../services/book.service';
 import { AuthService, isAdminRole } from '../../services/auth.service';
 import { OnlineLibraryService } from '../../services/online-library.service';
-import { TaxonomyService, TaxCategory, TaxSubject } from '../../shared/services/taxonomy.service';
+import {
+  EMPTY_TAXONOMY, TaxonomyService, TaxCategory, TaxSubject, subjectWithDescendants
+} from '../../shared/services/taxonomy.service';
+import { Crumb } from '../../shared/components/page-header/page-header.component';
 
 interface CatalogueQuery {
   q: string;
@@ -26,11 +29,14 @@ type State =
   | { kind: 'error' };
 
 const PAGE_SIZE = 24;
+/** The API's cap on ids in one filter (a subject and its own subjects). */
+const MAX_FILTER_IDS = 200;
 
 /**
- * /online — the online library's catalogue: every book with a PDF (public and online-only, with a
+ * /online/books — the online library's books: every book with a PDF (public and online-only, with a
  * badge), as covers. Search, filters (section, subject, author, visibility) and the page live in the URL:
- *   /online?q=…&category=<id>&subject=<id>&author=<id>&vis=online_only&sort=recent&page=2
+ *   /online/books?q=…&category=<id>&subject=<id>&author=<id>&vis=online_only&sort=recent&page=2
+ * A subject filter also covers the subjects filed under it ("X" includes "X - Y"), like its folder.
  * Admins also get vis=missing: the online-only records that have no PDF yet (seeded titles waiting
  * for their files), to check the titles before the PDFs arrive.
  */
@@ -58,6 +64,8 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
   subjectIdsForCategory: string[] = [];
   subjectValue: any = null;
   authorValue: any = null;
+  /** المكتبة الإلكترونية › الأقسام › <section> (opened on the sections page), to go back up the tree. */
+  crumbs: Crumb[] = [];
 
   private subs = new Subscription();
 
@@ -83,15 +91,9 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.subs.add(this.auth.currentUser$.subscribe(u => (this.isAdmin = isAdminRole(u))));
 
-    // The online library's own categories and subjects (D6), never the physical catalogue's.
-    this.subs.add(this.taxonomy.load('online').subscribe({
-      next: tax => {
-        this.categories = tax.categories;
-        this.subjects = tax.subjects;
-        this.syncPickers();
-      },
-      error: () => { /* filters stay empty; the list still works */ }
-    }));
+    // The online library's own categories and subjects (D6), never the physical catalogue's. On
+    // failure the filters stay empty and the list still works (a subject then matches itself only).
+    const taxonomy$ = this.taxonomy.load('online').pipe(catchError(() => of(EMPTY_TAXONOMY)));
 
     this.loadingAuthors = true;
     this.subs.add(this.books.getPeopleByType('author').subscribe({
@@ -103,8 +105,12 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
       error: () => (this.loadingAuthors = false)
     }));
 
-    this.subs.add(this.route.queryParamMap.pipe(
-      map(params => this.parse(params)),
+    this.subs.add(combineLatest([this.route.queryParamMap, taxonomy$]).pipe(
+      map(([params, tax]) => {
+        this.categories = tax.categories;
+        this.subjects = tax.subjects;
+        return this.parse(params);
+      }),
       switchMap(query => {
         this.query = query;
         this.searchText = query.q;
@@ -167,7 +173,8 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
 
   private listArgs(query: CatalogueQuery) {
     return {
-      q: query.q, categoryId: query.category, subjectId: query.subject, authorId: query.author,
+      q: query.q, categoryId: query.category, authorId: query.author,
+      subjectId: subjectWithDescendants(this.subjects, query.subject).slice(0, MAX_FILTER_IDS).join(','),
       visibility: query.vis === 'missing' ? '' as const : query.vis,
       missingDocuments: query.vis === 'missing', sort: query.sort
     };
@@ -212,5 +219,13 @@ export class OnlineCatalogueComponent implements OnInit, OnDestroy {
     this.authorValue = this.authors.find(a => a._id === this.query.author) || null;
     const cat = this.categories.find(c => c._id === this.query.category);
     this.subjectIdsForCategory = cat ? cat.subjects.map(s => s._id) : [];
+    this.crumbs = [
+      { label: 'المكتبة الإلكترونية', link: '/online' },
+      ...(cat ? [
+        { label: 'الأقسام', link: '/online/categories' },
+        { label: cat.title, link: '/online/categories', queryParams: { open: cat._id } }
+      ] : []),
+      { label: 'الكتب' }
+    ];
   }
 }

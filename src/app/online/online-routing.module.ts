@@ -6,15 +6,20 @@ import { OnlineShellComponent } from './online-shell/online-shell.component';
 import { OnlineCatalogueComponent } from './online-catalogue/online-catalogue.component';
 import { OnlineBookDetailComponent } from './online-book-detail/online-book-detail.component';
 import { OnlineBookFormComponent } from './online-book-form/online-book-form.component';
+import { HomeComponent } from '../home/home.component';
+import { CategoriesComponent } from '../components/categories/categories.component';
 
 // /online/… — the online library. The parent route (app-routing) is guarded by onlineGuard;
-// creating/editing is admin-only here and on the API.
+// creating/editing is admin-only here and on the API. Its home and sections pages are the physical
+// library's own pages in online mode (data.scope 'online'): same look, the online books, no shelves.
 const routes: Routes = [
   {
     path: '',
     component: OnlineShellComponent,
     children: [
-      { path: '', component: OnlineCatalogueComponent, title: 'المكتبة الإلكترونية' },
+      { path: '', component: HomeComponent, data: { scope: 'online' }, title: 'المكتبة الإلكترونية' },
+      { path: 'categories', component: CategoriesComponent, data: { scope: 'online' }, title: 'أقسام المكتبة الإلكترونية' },
+      { path: 'books', component: OnlineCatalogueComponent, title: 'كتب المكتبة الإلكترونية' },
       {
         path: 'books/new', component: OnlineBookFormComponent, canActivate: [adminGuard],
         canDeactivate: [unsavedChangesGuard], title: 'إضافة كتاب إلكتروني'

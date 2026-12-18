@@ -1,6 +1,6 @@
 <div class="app-container page">
-  <a class="back-link" routerLink="/online">
-    <i class="fas fa-arrow-right" aria-hidden="true"></i> العودة إلى المكتبة الإلكترونية
+  <a class="back-link" routerLink="/online/books">
+    <i class="fas fa-arrow-right" aria-hidden="true"></i> العودة إلى كتب المكتبة الإلكترونية
   </a>
 
   <div *ngIf="state.kind === 'loading'" class="surface surface-pad">
@@ -10,7 +10,7 @@
   <div *ngIf="state.kind === 'not-found'" class="surface">
     <app-empty-state kind="no-results" icon="fa-book" title="لم نجد هذا الكتاب"
                      message="ربما حُذف أو تغيّر رابطه.">
-      <a class="btn btn-primary" routerLink="/online">تصفّح المكتبة الإلكترونية</a>
+      <a class="btn btn-primary" routerLink="/online/books">تصفّح المكتبة الإلكترونية</a>
     </app-empty-state>
   </div>
   <div *ngIf="state.kind === 'error'" class="surface">
@@ -30,7 +30,7 @@
               <ng-container *ngIf="authors(book).length; else noAuthor">
                 <span class="byline__label">تأليف:</span>
                 <ng-container *ngFor="let a of authors(book); let last = last">
-                  <a routerLink="/online" [queryParams]="{ author: a._id }">{{ a.name }}</a><span *ngIf="!last">، </span>
+                  <a routerLink="/online/books" [queryParams]="{ author: a._id }">{{ a.name }}</a><span *ngIf="!last">، </span>
                 </ng-container>
               </ng-container>
               <ng-template #noAuthor><span class="text-ink-600">المؤلف غير مسجّل</span></ng-template>
@@ -39,11 +39,12 @@
 
           <div class="taxonomy">
             <app-visibility-badge [visibility]="book.visibility"></app-visibility-badge>
-            <a *ngIf="book.category?._id" class="chip" routerLink="/online" [queryParams]="{ category: book.category._id }">
+            <a *ngIf="book.category?._id" class="chip" routerLink="/online/books" [queryParams]="{ category: book.category._id }">
               <i class="fas fa-layer-group" aria-hidden="true"></i>
               <span><span class="visually-hidden">القسم: </span>{{ book.category.title }}</span>
             </a>
-            <a *ngIf="book.subject?._id" class="chip chip-neutral" routerLink="/online" [queryParams]="{ subject: book.subject._id }">
+            <a *ngIf="book.subject?._id" class="chip chip-neutral" routerLink="/online/books"
+               [queryParams]="book.category?._id ? { category: book.category._id, subject: book.subject._id } : { subject: book.subject._id }">
               <i class="fas fa-bookmark" aria-hidden="true"></i>
               <span><span class="visually-hidden">الموضوع: </span>{{ book.subject.title }}</span>
             </a>

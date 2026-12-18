@@ -11,7 +11,7 @@
       <!-- Online library mode: its own links -->
       <ng-container *ngIf="isOnlineMode">
         <a *ngFor="let link of onlineLinks" class="nav-item" [routerLink]="link.path" routerLinkActive="is-active"
-           [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">{{ link.label }}</a>
+           [routerLinkActiveOptions]="onlineActive" ariaCurrentWhenActive="page">{{ link.label }}</a>
       </ng-container>
 
       <ng-container *ngIf="!isOnlineMode">
@@ -119,7 +119,7 @@
         <ng-container *ngIf="isOnlineMode">
           <p class="mobile-nav__group">المكتبة الإلكترونية</p>
           <a *ngFor="let link of onlineLinks" class="mobile-nav__link" [routerLink]="link.path" routerLinkActive="is-active"
-             [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+             [routerLinkActiveOptions]="onlineActive" ariaCurrentWhenActive="page">
             <i class="fas" [ngClass]="link.icon" aria-hidden="true"></i>{{ link.label }}</a>
         </ng-container>
 
